@@ -1,17 +1,17 @@
 # Oficina Contable — diseño
 
 Fecha: 2026-12-09
-Estado: aprobado (Fabri delegó todas las decisiones)
+Estado: aprobado (el dueño del proyecto delegó todas las decisiones)
 
 ## 1. Qué es y por qué
 
-La mamá de Fabri es contadora auditora en Chile. Lleva la contabilidad de muchos clientes (empresas y personas) usando el sitio del SII, el ERP KAME, Excel, Previred y la Dirección del Trabajo. La hermana de Fabri también es contadora auditora y lo usaría igual.
+La usuaria principal es una contadora auditora en Chile. Lleva la contabilidad de muchos clientes (empresas y personas) usando el sitio del SII, el ERP KAME, Excel, Previred y la Dirección del Trabajo. Otra contadora auditora de la misma familia también lo usaría.
 
 Hoy gran parte del trabajo es repetitivo: entrar al SII cliente por cliente, revisar compras y ventas, preparar el F29 cada mes, acordarse de qué cliente está listo y cuál falta, perseguir documentos y, sobre todo, **hacer los balances**, que según ella es lo que más tiempo le quita.
 
 Se quiere un programa que cubra todo ese trabajo, por partes, y que sea **fácil de usar para una persona de unos 50 años**: pocas pantallas, botones grandes, todo en español chileno, sin palabras técnicas de computación.
 
-Éxito = la mamá lo abre todos los días por su cuenta, sabe en segundos qué tiene que hacer hoy y deja de hacer a mano lo que el programa ya hace.
+Éxito = la contadora lo abre todos los días por su cuenta, sabe en segundos qué tiene que hacer hoy y deja de hacer a mano lo que el programa ya hace.
 
 ## 2. Metas, no metas y anti-metas
 
@@ -30,7 +30,7 @@ Se quiere un programa que cubra todo ese trabajo, por partes, y que sea **fácil
 - **El programa nunca declara, paga, acepta, reclama ni envía nada al SII, Previred o la DT por su cuenta.** Solo lee y descarga. Cualquier acción que cambie algo en un sitio del Estado la hace ella, a mano.
 - Las claves de los clientes nunca salen del computador ni quedan en texto legible.
 - Ningún dato de clientes va al repositorio de GitHub.
-- Si la mamá necesita llamar a Fabri para usar algo del día a día, esa parte está mal diseñada.
+- Si la usuaria necesita llamar a quien le instaló el programa para usar algo del día a día, esa parte está mal diseñada.
 - Mostrar un dato del SII como si estuviera al día cuando la descarga falló.
 
 ## 3. Restricciones conocidas
@@ -39,7 +39,7 @@ Se quiere un programa que cubra todo ese trabajo, por partes, y que sea **fácil
 - **KAME sin API pública encontrada.** El programa trabaja con los Excel que KAME exporta (balance, libro mayor, libros de compra y venta).
 - **Windows.** Se asume que ambas usan PC con Windows (a confirmar).
 - **Datos solo locales.** Todo queda en el computador de cada una. Sin servidor ni nube.
-- **Instalador sin firma digital.** La primera vez Windows muestra un aviso ("Windows protegió su PC"). Fabri hace la primera instalación; las actualizaciones siguientes no muestran ese aviso de forma molesta. Comprar un certificado de firma (aprox. USD 200+ al año) queda como opción futura.
+- **Instalador sin firma digital.** La primera vez Windows muestra un aviso ("Windows protegió su PC"). Quien le instala el programa hace la primera instalación; las actualizaciones siguientes no muestran ese aviso de forma molesta. Comprar un certificado de firma (aprox. USD 200+ al año) queda como opción futura.
 - Las fechas tributarias cambian (feriados, prórrogas del SII). No pueden quedar fijas en el código.
 
 ## 4. Enfoques considerados
@@ -50,11 +50,11 @@ Se quiere un programa que cubra todo ese trabajo, por partes, y que sea **fácil
 | B. Planilla Excel con macros | Familiar para ella. Rápido de partir. | No puede entrar al SII de forma confiable. Se vuelve frágil al crecer. |
 | C. Servicios de terceros unidos | Rápido. | Pago mensual, dependencia de terceros, no calza con su flujo, claves en servidores ajenos. |
 
-Fabri eligió **A**, distribuido desde un **repositorio de GitHub** desde donde la mamá y la hermana lo descargan.
+Se eligió **A**, distribuido desde un **repositorio de GitHub** desde donde las usuarias lo descargan.
 
 ## 5. Decisiones de cómo se construye
 
-### 5.1 Tecnología (decisión de Claude, Fabri puede corregir)
+### 5.1 Tecnología (decisión de Claude)
 
 - **Electron + TypeScript + React.** Da un programa de escritorio normal con ícono, instalador `.exe` y actualizaciones automáticas desde GitHub Releases (`electron-builder` + `electron-updater`), todo con una sola herramienta.
 - **Playwright (Node)** usando el **Microsoft Edge ya instalado** en Windows (`channel: "msedge"`), para no descargar navegadores aparte.
@@ -65,8 +65,8 @@ Fabri eligió **A**, distribuido desde un **repositorio de GitHub** desde donde 
 
 ### 5.2 Repositorio y distribución
 
-- Repositorio en la cuenta de GitHub de Fabri, nombre propuesto `oficina-contable`.
-- **Público** (solo código, nunca datos), para que las actualizaciones automáticas funcionen sin cuentas ni tokens. Si Fabri lo prefiere privado, hay que resolver cómo se autentica el actualizador.
+- Repositorio en la cuenta de GitHub del proyecto, nombre propuesto `oficina-contable`.
+- **Público** (solo código, nunca datos), para que las actualizaciones automáticas funcionen sin cuentas ni tokens. Si se prefiere privado, hay que resolver cómo se autentica el actualizador.
 - Cada versión se publica como **GitHub Release** con el instalador. El README tiene un botón grande "Descargar para Windows" que apunta al último instalador.
 - El programa revisa si hay versión nueva al abrir, la baja en silencio y al cerrar dice: "Hay una versión nueva. Se va a instalar al cerrar". Nada más.
 
@@ -89,7 +89,7 @@ Cada módulo se diseña en detalle, se planifica y se entrega antes de empezar e
 - Base de datos SQLite con migraciones.
 - Guardado cifrado de claves.
 - Respaldo automático diario y restauración.
-- Registro de errores en un archivo local, para que Fabri pueda revisar qué pasó.
+- Registro de errores en un archivo local, para poder revisar qué pasó.
 
 ### Módulo 1 — Clientes y panel "Hoy"
 
@@ -99,7 +99,7 @@ Cada módulo se diseña en detalle, se planifica y se entrega antes de empezar e
 - Contacto: nombre de la persona, WhatsApp, correo.
 - Honorario mensual que le cobra la oficina.
 - Claves guardadas cifradas: SII (RUT y clave), Previred, otras con nombre libre. Se muestran con un botón "Ver clave", que se oculta solo después de 10 segundos.
-- Responsable (mamá o hermana, si comparten) y notas libres.
+- Responsable (si comparten clientes) y notas libres.
 - Clientes activos o archivados (un cliente que se va no se borra, se archiva).
 
 **Carga inicial desde Excel**
@@ -109,7 +109,7 @@ Cada módulo se diseña en detalle, se planifica y se entrega antes de empezar e
 **Obligaciones y calendario**
 - Cada cliente tiene obligaciones según sus datos: F29 mensual (si tiene giro), Previred y Libro de Remuneraciones Electrónico (si tiene trabajadores; el LRE es obligatorio con 5 o más), Declaraciones Juradas y F22 anual, balance anual (si es empresa).
 - Los vencimientos salen de **reglas editables** en Ajustes, no del código. Ejemplo: "F29: día 20 del mes siguiente para facturadores electrónicos, 12 para el resto". Si cae en feriado o fin de semana, se corre al día hábil siguiente, según una lista de feriados de Chile editable.
-- El programa trae precargadas las reglas generales vigentes a la fecha. Ella o Fabri pueden ajustarlas si el SII da una prórroga.
+- El programa trae precargadas las reglas generales vigentes a la fecha. Se pueden ajustar si el SII da una prórroga.
 
 **Lista de tareas por mes**
 - Cada mes, por cada cliente, se crea su lista de pasos según sus servicios. Ejemplo de contabilidad mensual: Documentos recibidos → Compras y ventas revisadas → F29 declarado → F29 pagado o cliente avisado. Ejemplo de remuneraciones: Novedades recibidas → Liquidaciones hechas → Previred pagado → LRE cargado.
@@ -151,7 +151,7 @@ Cada módulo se diseña en detalle, se planifica y se entrega antes de empezar e
 
 - Se define después de conocer cuánto de esto ya resuelven KAME y KAME Taxes.
 
-## 7. Decisiones tomadas (Fabri delegó todas las decisiones a Claude)
+## 7. Decisiones tomadas (el dueño del proyecto delegó todas las decisiones a Claude)
 
 1. Ambas usan Windows.
 2. Cada una tiene su propia copia con sus propios clientes, sin sincronizar entre computadores. Para compartir, hay "Exportar cartera" e "Importar cartera" (un archivo que se pasa por pendrive o correo; las claves no viajan en ese archivo).

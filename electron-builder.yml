@@ -1,0 +1,39 @@
+appId: cl.oficinacontable.app
+productName: Oficina Contable
+copyright: Oficina Contable
+directories:
+  buildResources: build
+  output: release
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!scripts/*'
+  - '!docs/*'
+  - '!.superpowers/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!vitest.config.*'
+  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+asarUnpack:
+  - resources/**
+win:
+  executableName: OficinaContable
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Oficina-Contable-Instalador.${ext}
+  shortcutName: Oficina Contable
+  uninstallDisplayName: Oficina Contable
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
+npmRebuild: false
+publish:
+  provider: github
+  owner: FCollante
+  repo: oficina-contable
+  releaseType: release

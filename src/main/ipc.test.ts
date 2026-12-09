@@ -1,0 +1,68 @@
+import { describe, expect, it, beforeEach } from 'vitest'
+import { abrirBase } from './db/conexion'
+import { Repositorio } from './db/repositorio'
+import { crearApi } from './ipc'
+import { clienteVacio } from '../shared/tipos'
+import type { Api } from '../shared/api'
+
+let api: Api
+
+beforeEach(async () => {
+  api = crearApi(new Repositorio(await abrirBase(null)))
+})
+
+describe('guardarCliente', () => {
+  it('rechaza cliente sin nombre', async () => {
+    await expect(api.guardarCliente({ ...clienteVacio(), nombre: '  ' })).rejects.toThrow(
+      'Falta el nombre'
+    )
+  })
+  it('rechaza RUT inválido', async () => {
+    await expect(
+      api.guardarCliente({ ...clienteVacio(), nombre: 'A', rut: '12.345.678-9' })
+    ).rejects.toThrow('RUT no es válido')
+  })
+  it('rechaza RUT repetido en otro cliente', async () => {
+    await api.guardarCliente({ ...clienteVacio(), nombre: 'A', rut: '76.086.428-5' })
+    await expect(
+      api.guardarCliente({ ...clienteVacio(), nombre: 'B', rut: '76086428-5' })
+    ).rejects.toThrow('Ya existe un cliente con ese RUT: A')
+  })
+  it('permite cliente sin RUT', async () => {
+    expect(await api.guardarCliente({ ...clienteVacio(), nombre: 'Sin RUT' })).toBeGreaterThan(0)
+  })
+})
+
+describe('panelHoy', () => {
+  it('crea las tareas del mes y muestra al cliente', async () => {
+    await api.guardarCliente({ ...clienteVacio(), nombre: 'Bodega Sur' })
+    const panel = await api.panelHoy()
+    expect(panel.filas).toHaveLength(1)
+    expect(panel.filas[0].total).toBe(4)
+  })
+})
+
+describe('verClave', () => {
+  it('si la clave no se puede descifrar (otro computador) da un mensaje claro', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const id = repo.guardarCliente({ ...clienteVacio(), nombre: 'A' })
+    const claveId = repo.guardarClave(id, 'SII', '', 'no-descifrable')
+    const api2 = crearApi(repo)
+    await expect(api2.verClave(claveId)).rejects.toThrow('otro computador')
+  })
+})
+
+describe('panelHoy con tareas de meses anteriores', () => {
+  it('trae lo vencido de meses anteriores y no lo de hace más de un año', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    repo.guardarCliente({ ...clienteVacio(), nombre: 'A' })
+    repo.asegurarTareas('2026-09')
+    repo.asegurarTareas('2025-05')
+    const api = crearApi(repo, {}, () => '2026-12-09')
+    const p = await api.panelHoy()
+    const periodos = new Set(p.filas[0].tareas.map((t) => t.periodo))
+    expect(periodos.has('2026-09')).toBe(true)
+    expect(periodos.has('2025-05')).toBe(false)
+    expect(p.filas[0].estado).toBe('atrasado')
+  })
+})

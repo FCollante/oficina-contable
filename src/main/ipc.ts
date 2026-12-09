@@ -1,0 +1,159 @@
+import { ipcMain } from 'electron'
+import type { Repositorio } from './db/repositorio'
+import { METODOS_API, type Api, type Respuesta } from '../shared/api'
+import { armarPanel, periodoAnualVigente } from '../shared/panel'
+import { periodoAnterior } from '../shared/fechas'
+import { validarRut } from '../shared/rut'
+import { cifrar, descifrar } from './claves'
+import { registrar } from './log'
+import { ErrorUsuaria } from './errores'
+
+export { ErrorUsuaria }
+
+export function hoyLocal(): string {
+  const d = new Date()
+  const p = (n: number): string => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+async function noDisponible(): Promise<never> {
+  throw new ErrorUsuaria('Esta opción no está disponible.')
+}
+
+export function crearApi(
+  repo: Repositorio,
+  extra: Partial<Api> = {},
+  hoyDe: () => string = hoyLocal
+): Api {
+  const quien = (): string => repo.ajuste('nombreUsuaria') || 'Oficina'
+  const periodos = (): { hoy: string; periodo: string; periodoAnual: string | null } => {
+    const hoy = hoyDe()
+    const anio = Number(hoy.slice(0, 4))
+    repo.asegurarFeriados(anio)
+    repo.asegurarFeriados(anio + 1)
+    return { hoy, periodo: periodoAnterior(hoy), periodoAnual: periodoAnualVigente(hoy) }
+  }
+
+  const api: Api = {
+    listarClientes: async (incluirArchivados) => repo.listarClientes(incluirArchivados),
+    obtenerCliente: async (id) => repo.obtenerCliente(id),
+    guardarCliente: async (c) => {
+      if (!c.nombre.trim()) throw new ErrorUsuaria('Falta el nombre del cliente.')
+      if (c.rut.trim() && !validarRut(c.rut))
+        throw new ErrorUsuaria('El RUT no es válido. Revisa los números y el dígito verificador.')
+      const otro = c.rut.trim() ? repo.buscarPorRut(c.rut) : null
+      if (otro && otro.id !== c.id)
+        throw new ErrorUsuaria(`Ya existe un cliente con ese RUT: ${otro.nombre}.`)
+      return repo.guardarCliente(c)
+    },
+    archivarCliente: async (id, archivado) => repo.archivarCliente(id, archivado),
+
+    listarClaves: async (clienteId) => repo.listarClaves(clienteId),
+    guardarClave: async (clienteId, nombre, usuario, valor, id) => {
+      if (!nombre.trim()) throw new ErrorUsuaria('Ponle un nombre a la clave (por ejemplo: SII).')
+      repo.guardarClave(clienteId, nombre.trim(), usuario.trim(), cifrar(valor), id)
+    },
+    verClave: async (id) => {
+      const valor = repo.valorCifrado(id)
+      if (valor === null) throw new ErrorUsuaria('Esa clave ya no existe.')
+      try {
+        return descifrar(valor)
+      } catch {
+        throw new ErrorUsuaria(
+          'Esta clave se guardó en otro computador o con otro usuario de Windows y aquí no se puede abrir. Vuelve a escribirla con el botón Cambiar.'
+        )
+      }
+    },
+    borrarClave: async (id) => repo.borrarClave(id),
+
+    reglas: async () => repo.reglas(),
+    guardarRegla: async (r) => {
+      if (r.dia < 1 || r.dia > 31) throw new ErrorUsuaria('El día tiene que estar entre 1 y 31.')
+      repo.guardarRegla(r)
+    },
+    feriados: async () => repo.feriados(),
+    guardarFeriado: async (f) => repo.guardarFeriado(f),
+    borrarFeriado: async (fecha) => repo.borrarFeriado(fecha),
+    plantillas: async () => repo.plantillas(),
+    guardarPlantilla: async (p) => {
+      if (!p.nombre.trim()) throw new ErrorUsuaria('El paso necesita un nombre.')
+      repo.guardarPlantilla({ ...p, nombre: p.nombre.trim() })
+    },
+    borrarPlantilla: async (id) => repo.borrarPlantilla(id),
+
+    panelHoy: async () => {
+      const { hoy, periodo, periodoAnual } = periodos()
+      repo.asegurarTareas(periodo)
+      if (periodoAnual) repo.asegurarTareas(periodoAnual)
+      const actuales = periodoAnual ? [periodo, periodoAnual] : [periodo]
+      // Lo que quedó sin hacer de meses anteriores sigue apareciendo (hasta un año atrás).
+      const [a, m] = periodo.split('-').map(Number)
+      const haceUnAnio = `${a - 1}-${String(m).padStart(2, '0')}`
+      const anteriores = repo
+        .tareasPendientesAnteriores(actuales)
+        .filter((t) =>
+          t.periodo.length === 4 ? Number(t.periodo) >= a - 1 : t.periodo >= haceUnAnio
+        )
+      const tareas = [...actuales.flatMap((p) => repo.tareasDe(p)), ...anteriores]
+      return armarPanel({
+        clientes: repo.listarClientes(),
+        tareas,
+        reglas: repo.reglas(),
+        feriados: repo.feriados(),
+        hoy,
+        periodo,
+        periodoAnual
+      })
+    },
+    tareasCliente: async (clienteId) => {
+      const { periodo, periodoAnual } = periodos()
+      repo.asegurarTareas(periodo)
+      if (periodoAnual) repo.asegurarTareas(periodoAnual)
+      const tareas = [
+        ...repo.tareasDe(periodo, clienteId),
+        ...(periodoAnual ? repo.tareasDe(periodoAnual, clienteId) : [])
+      ]
+      return { periodo, periodoAnual, tareas }
+    },
+    marcarTarea: async (id, hecho) => repo.marcarTarea(id, hecho, quien()),
+
+    ajustes: async () => ({
+      nombreUsuaria: repo.ajuste('nombreUsuaria') ?? '',
+      carpetaRespaldo: repo.ajuste('carpetaRespaldo') ?? ''
+    }),
+    guardarNombreUsuaria: async (nombre) => repo.guardarAjuste('nombreUsuaria', nombre.trim()),
+    elegirExcel: noDisponible,
+    importarClientes: noDisponible,
+    guardarPlantillaExcel: noDisponible,
+    exportarCartera: noDisponible,
+    importarCartera: noDisponible,
+    listarRespaldos: noDisponible,
+    respaldarAhora: noDisponible,
+    restaurarRespaldo: noDisponible,
+    elegirCarpetaRespaldo: noDisponible,
+    abrirCarpetaRespaldos: noDisponible,
+    ...extra
+  }
+  return api
+}
+
+export function registrarIpc(api: Api, alCambiar: () => void): void {
+  for (const metodo of METODOS_API) {
+    ipcMain.handle(metodo, async (_evento, ...args: unknown[]): Promise<Respuesta<unknown>> => {
+      try {
+        const fn = api[metodo] as (...a: unknown[]) => Promise<unknown>
+        const valor = await fn(...args)
+        alCambiar()
+        return { ok: true, valor }
+      } catch (e) {
+        if (e instanceof ErrorUsuaria) return { ok: false, error: e.message }
+        registrar('error', `Falló ${metodo}`, e)
+        const mensaje = e instanceof Error ? e.message : String(e)
+        return {
+          ok: false,
+          error: `Algo salió mal (${mensaje}). Quedó anotado en el registro para revisarlo.`
+        }
+      }
+    })
+  }
+}
