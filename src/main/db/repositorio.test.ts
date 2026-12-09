@@ -1,0 +1,123 @@
+import { describe, expect, it, beforeEach } from 'vitest'
+import { mkdtempSync, existsSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import { abrirBase } from './conexion'
+import { Repositorio } from './repositorio'
+import { clienteVacio, type ClienteNuevo } from '../../shared/tipos'
+
+function nuevo(cambios: Partial<ClienteNuevo>): ClienteNuevo {
+  return { ...clienteVacio(), nombre: 'Ferretería López', rut: '76.086.428-5', ...cambios }
+}
+
+let repo: Repositorio
+
+beforeEach(async () => {
+  repo = new Repositorio(await abrirBase(null))
+})
+
+describe('siembra inicial', () => {
+  it('crea 7 reglas, feriados y pasos', () => {
+    expect(repo.reglas()).toHaveLength(7)
+    expect(repo.feriados().length).toBeGreaterThan(20)
+    expect(repo.plantillas()).toHaveLength(11)
+  })
+})
+
+describe('clientes', () => {
+  it('guarda y lee un cliente con sus servicios', () => {
+    const id = repo.guardarCliente(nuevo({ servicios: ['contabilidad', 'renta'], honorario: 85000 }))
+    const c = repo.obtenerCliente(id)!
+    expect(c.nombre).toBe('Ferretería López')
+    expect(c.servicios).toEqual(['contabilidad', 'renta'])
+    expect(c.honorario).toBe(85000)
+    expect(c.facturadorElectronico).toBe(true)
+  })
+  it('actualiza un cliente existente', () => {
+    const id = repo.guardarCliente(nuevo({}))
+    repo.guardarCliente({ ...repo.obtenerCliente(id)!, nombre: 'Ferretería López SpA' })
+    expect(repo.listarClientes()).toHaveLength(1)
+    expect(repo.obtenerCliente(id)!.nombre).toBe('Ferretería López SpA')
+  })
+  it('archivar oculta el cliente de la lista normal', () => {
+    const id = repo.guardarCliente(nuevo({}))
+    repo.archivarCliente(id, true)
+    expect(repo.listarClientes()).toHaveLength(0)
+    expect(repo.listarClientes(true)).toHaveLength(1)
+  })
+  it('busca por RUT sin importar el formato', () => {
+    const id = repo.guardarCliente(nuevo({}))
+    expect(repo.buscarPorRut('760864285')?.id).toBe(id)
+  })
+})
+
+describe('tareas', () => {
+  it('asegurarTareas dos veces no duplica', () => {
+    repo.guardarCliente(nuevo({}))
+    repo.asegurarTareas('2026-11')
+    repo.asegurarTareas('2026-11')
+    expect(repo.tareasDe('2026-11')).toHaveLength(4)
+  })
+  it('cliente archivado no recibe tareas nuevas', () => {
+    const id = repo.guardarCliente(nuevo({}))
+    repo.archivarCliente(id, true)
+    repo.asegurarTareas('2026-11')
+    expect(repo.tareasDe('2026-11')).toHaveLength(0)
+  })
+  it('si se quita un servicio se borran sus tareas no hechas', () => {
+    const id = repo.guardarCliente(nuevo({ servicios: ['contabilidad', 'remuneraciones'], tieneTrabajadores: true, nTrabajadores: 2 }))
+    repo.asegurarTareas('2026-11')
+    expect(repo.tareasDe('2026-11', id)).toHaveLength(7)
+    const hecha = repo.tareasDe('2026-11', id).find((t) => t.servicio === 'remuneraciones')!
+    repo.marcarTarea(hecha.id, true, 'Mamá')
+    repo.guardarCliente({ ...repo.obtenerCliente(id)!, servicios: ['contabilidad'] })
+    repo.asegurarTareas('2026-11')
+    const quedan = repo.tareasDe('2026-11', id)
+    expect(quedan).toHaveLength(5) // 4 de contabilidad + 1 de remuneraciones ya hecha
+  })
+  it('marcarTarea guarda quién y cuándo, y se puede desmarcar', () => {
+    repo.guardarCliente(nuevo({}))
+    repo.asegurarTareas('2026-11')
+    const t = repo.tareasDe('2026-11')[0]
+    repo.marcarTarea(t.id, true, 'Mamá')
+    const marcada = repo.tareasDe('2026-11')[0]
+    expect(marcada.hechoEn).not.toBeNull()
+    expect(marcada.hechoPor).toBe('Mamá')
+    repo.marcarTarea(t.id, false, 'Mamá')
+    expect(repo.tareasDe('2026-11')[0].hechoEn).toBeNull()
+  })
+  it('tareas anuales con período de año', () => {
+    repo.guardarCliente(nuevo({ servicios: ['renta'] }))
+    repo.asegurarTareas('2026')
+    expect(repo.tareasDe('2026')).toHaveLength(3)
+  })
+})
+
+describe('claves y ajustes', () => {
+  it('guarda claves sin exponer el valor en la lista', () => {
+    const id = repo.guardarCliente(nuevo({}))
+    const claveId = repo.guardarClave(id, 'SII', '76.086.428-5', 'CIFRADO')
+    expect(repo.listarClaves(id)).toEqual([{ id: claveId, nombre: 'SII', usuario: '76.086.428-5' }])
+    expect(repo.valorCifrado(claveId)).toBe('CIFRADO')
+    repo.borrarClave(claveId)
+    expect(repo.listarClaves(id)).toHaveLength(0)
+  })
+  it('guarda y lee ajustes', () => {
+    expect(repo.ajuste('nombre')).toBeNull()
+    repo.guardarAjuste('nombre', 'Mamá')
+    expect(repo.ajuste('nombre')).toBe('Mamá')
+  })
+})
+
+describe('archivo en disco', () => {
+  it('guarda y vuelve a abrir con los datos', async () => {
+    const ruta = join(mkdtempSync(join(tmpdir(), 'oc-')), 'datos.sqlite')
+    const base = await abrirBase(ruta)
+    new Repositorio(base).guardarCliente(nuevo({}))
+    base.guardar()
+    expect(existsSync(ruta)).toBe(true)
+    const otra = new Repositorio(await abrirBase(ruta))
+    expect(otra.listarClientes()).toHaveLength(1)
+    expect(otra.reglas()).toHaveLength(7)
+  })
+})
