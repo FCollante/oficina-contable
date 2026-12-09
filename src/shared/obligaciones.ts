@@ -21,7 +21,12 @@ export const PASOS_INICIALES: Omit<PasoPlantilla, 'id'>[] = [
   { servicio: 'remuneraciones', orden: 1, nombre: 'Novedades del mes recibidas', obligacion: null },
   { servicio: 'remuneraciones', orden: 2, nombre: 'Liquidaciones hechas', obligacion: null },
   { servicio: 'remuneraciones', orden: 3, nombre: 'Previred pagado', obligacion: 'PREVIRED' },
-  { servicio: 'remuneraciones', orden: 4, nombre: 'Libro de Remuneraciones cargado', obligacion: 'LRE' },
+  {
+    servicio: 'remuneraciones',
+    orden: 4,
+    nombre: 'Libro de Remuneraciones cargado',
+    obligacion: 'LRE'
+  },
   { servicio: 'renta', orden: 1, nombre: 'Balance terminado', obligacion: 'BALANCE' },
   { servicio: 'renta', orden: 2, nombre: 'Declaraciones Juradas presentadas', obligacion: 'DJ' },
   { servicio: 'renta', orden: 3, nombre: 'F22 presentado', obligacion: 'F22' }
@@ -34,7 +39,11 @@ export function codigoF29(c: Cliente): 'F29' | 'F29_PAPEL' {
   return c.facturadorElectronico ? 'F29' : 'F29_PAPEL'
 }
 
-function aplicaServicio(c: Cliente, paso: PasoPlantilla, tipoPeriodo: 'mensual' | 'anual'): boolean {
+function aplicaServicio(
+  c: Cliente,
+  paso: PasoPlantilla,
+  tipoPeriodo: 'mensual' | 'anual'
+): boolean {
   if (!c.servicios.includes(paso.servicio)) return false
   switch (paso.servicio) {
     case 'contabilidad':
@@ -56,7 +65,11 @@ export function pasosAplicables(
   return plantillas
     .filter((p) => aplicaServicio(c, p, tipoPeriodo))
     .filter((p) => p.obligacion !== 'LRE' || c.nTrabajadores >= MINIMO_TRABAJADORES_LRE)
-    .map((p) => (p.obligacion === 'F29' || p.obligacion === 'F29_PAPEL' ? { ...p, obligacion: codigoF29(c) } : p))
+    .map((p) =>
+      p.obligacion === 'F29' || p.obligacion === 'F29_PAPEL'
+        ? { ...p, obligacion: codigoF29(c) }
+        : p
+    )
     .sort((a, b) => a.servicio.localeCompare(b.servicio) || a.orden - b.orden)
 }
 
@@ -77,7 +90,11 @@ export function vencimientoDe(
   return vencimientoAnual(anio, regla.mes, regla.dia, feriados)
 }
 
-export function estadoCliente(tareas: Tarea[], vencimientos: Map<CodigoObligacion, string>, hoy: string): Estado {
+export function estadoCliente(
+  tareas: Tarea[],
+  vencimientos: Map<CodigoObligacion, string>,
+  hoy: string
+): Estado {
   const pendientes = tareas.filter((t) => !t.hechoEn)
   if (pendientes.length === 0) return 'listo'
   const vencida = pendientes.some((t) => {

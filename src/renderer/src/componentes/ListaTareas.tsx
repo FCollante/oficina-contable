@@ -9,7 +9,11 @@ export function ListaTareas({
   onMarcar: (t: Tarea, hecho: boolean) => void
 }): React.JSX.Element {
   if (tareas.length === 0)
-    return <p className="ayuda">Este cliente no tiene tareas este mes. Revisa los servicios marcados en su ficha.</p>
+    return (
+      <p className="ayuda">
+        Este cliente no tiene tareas este mes. Revisa los servicios marcados en su ficha.
+      </p>
+    )
 
   const grupos = new Map<string, Tarea[]>()
   for (const t of tareas) {
@@ -28,7 +32,11 @@ export function ListaTareas({
             </div>
             {lista.map((t) => (
               <label key={t.id} className={`casilla ${t.hechoEn ? 'hecha' : ''}`}>
-                <input type="checkbox" checked={!!t.hechoEn} onChange={(e) => onMarcar(t, e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={!!t.hechoEn}
+                  onChange={(e) => onMarcar(t, e.target.checked)}
+                />
                 <span>{t.nombre}</span>
                 {t.hechoEn && (
                   <small className="ayuda" style={{ textDecoration: 'none' }}>

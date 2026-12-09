@@ -46,7 +46,12 @@ export function vencimientoMensual(periodo: string, dia: number, feriados: Set<s
   return siguienteHabil(fecha, feriados)
 }
 
-export function vencimientoAnual(anio: number, mes: number, dia: number, feriados: Set<string>): string {
+export function vencimientoAnual(
+  anio: number,
+  mes: number,
+  dia: number,
+  feriados: Set<string>
+): string {
   return siguienteHabil(`${anio}-${dosDigitos(mes)}-${dosDigitos(dia)}`, feriados)
 }
 
@@ -54,7 +59,20 @@ export function diasEntre(desde: string, hasta: string): number {
   return Math.round((aFecha(hasta).getTime() - aFecha(desde).getTime()) / DIA_MS)
 }
 
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre'
+]
 
 /** "2026-12-21" → "lunes 21 de diciembre" */
 export function fechaLarga(fecha: string): string {

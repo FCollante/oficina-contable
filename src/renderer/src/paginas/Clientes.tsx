@@ -8,7 +8,10 @@ function coincide(c: Cliente, texto: string): boolean {
   const t = texto.trim().toLowerCase()
   if (!t) return true
   const rutBuscado = limpiarRut(t)
-  return c.nombre.toLowerCase().includes(t) || (rutBuscado.length >= 3 && limpiarRut(c.rut).includes(rutBuscado))
+  return (
+    c.nombre.toLowerCase().includes(t) ||
+    (rutBuscado.length >= 3 && limpiarRut(c.rut).includes(rutBuscado))
+  )
 }
 
 export function Clientes(): React.JSX.Element {
@@ -33,8 +36,8 @@ export function Clientes(): React.JSX.Element {
     <div>
       <h1>Clientes</h1>
       <p className="ayuda">
-        {activos} {activos === 1 ? 'cliente activo' : 'clientes activos'}. Haz clic en un cliente para ver o cambiar sus
-        datos.
+        {activos} {activos === 1 ? 'cliente activo' : 'clientes activos'}. Haz clic en un cliente
+        para ver o cambiar sus datos.
       </p>
       <div className="fila-botones">
         <button className="btn" onClick={() => navegar({ pagina: 'ficha', id: null })}>
@@ -56,7 +59,10 @@ export function Clientes(): React.JSX.Element {
           autoFocus
         />
         <div className="filtros" style={{ margin: 0 }}>
-          <button className={!verArchivados ? 'activo' : ''} onClick={() => setVerArchivados(false)}>
+          <button
+            className={!verArchivados ? 'activo' : ''}
+            onClick={() => setVerArchivados(false)}
+          >
             Activos
           </button>
           <button className={verArchivados ? 'activo' : ''} onClick={() => setVerArchivados(true)}>
@@ -76,7 +82,11 @@ export function Clientes(): React.JSX.Element {
       )}
 
       {visibles.map((c) => (
-        <div key={c.id} className="tarjeta clic" onClick={() => navegar({ pagina: 'ficha', id: c.id })}>
+        <div
+          key={c.id}
+          className="tarjeta clic"
+          onClick={() => navegar({ pagina: 'ficha', id: c.id })}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
             <div>
               <div style={{ fontSize: 21, fontWeight: 700 }}>{c.nombre}</div>

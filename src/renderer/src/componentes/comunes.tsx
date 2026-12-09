@@ -61,7 +61,8 @@ export function useMensaje(): [Mensaje, (m: Mensaje) => void, () => React.JSX.El
   const [mensaje, setMensaje] = useState<Mensaje>(null)
   const mostrar = (m: Mensaje): void => {
     setMensaje(m)
-    if (m?.tipo === 'exito') setTimeout(() => setMensaje((actual) => (actual === m ? null : actual)), 4000)
+    if (m?.tipo === 'exito')
+      setTimeout(() => setMensaje((actual) => (actual === m ? null : actual)), 4000)
   }
   const Vista = (): React.JSX.Element | null =>
     mensaje ? <div className={`aviso ${mensaje.tipo}`}>{mensaje.texto}</div> : null

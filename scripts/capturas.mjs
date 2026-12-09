@@ -4,6 +4,7 @@ import { _electron as electron } from 'playwright'
 import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import ExcelJS from 'exceljs'
 
 const salida = process.argv[2] ?? 'capturas'
 const datos = mkdtempSync(join(tmpdir(), 'oc-prueba-'))
@@ -13,7 +14,44 @@ await w.setViewportSize({ width: 1366, height: 800 }).catch(() => {})
 await w.waitForTimeout(1200)
 const foto = async (nombre) => w.screenshot({ path: join(salida, `${nombre}.png`) })
 
+async function excelDePrueba() {
+  const libro = new ExcelJS.Workbook()
+  const hoja = libro.addWorksheet('Clientes')
+  hoja.addRow(['Razón Social', 'R.U.T.', 'E-mail', 'Celular', 'Mensualidad', 'N° trabajadores'])
+  const filas = [
+    ['Bodega Sur Ltda.', '76.086.428-5', 'bodega@sur.cl', '+56 9 8888 1111', 90000, 2],
+    ['Panadería La Espiga SpA', '77.123.456-K', 'espiga@pan.cl', '', 70000, 7],
+    ['María González', '11.111.111-1', '', '+56 9 7777 2222', 35000, 0],
+    ['Transportes Andes SpA', '12.345.678-9', '', '', 120000, 12],
+    ['', '10.000.013-K', '', '', '', ''],
+    ['Clínica Dental Sonrisa', '76.543.210-3', 'sonrisa@dental.cl', '', 110000, 5]
+  ]
+  for (const f of filas) hoja.addRow(f)
+  const ruta = join(datos, 'clientes.xlsx')
+  await libro.xlsx.writeFile(ruta)
+  return ruta
+}
+
 const pasos = {
+  async importar() {
+    const ruta = await excelDePrueba()
+    await app.evaluate(({ dialog }, ruta) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [ruta] })
+    }, ruta)
+    await w.click('.menu button:has-text("Clientes")')
+    await w.click('text=Importar desde Excel')
+    await w.waitForTimeout(300)
+    await foto('10-importar-paso1')
+    await w.click('text=Elegir archivo Excel')
+    await w.waitForTimeout(600)
+    await foto('11-importar-paso2')
+    await w.click('text=Siguiente: revisar clientes')
+    await w.waitForTimeout(400)
+    await foto('12-importar-paso3')
+    await w.click('button:has-text("Agregar")')
+    await w.waitForTimeout(1800)
+    await foto('13-clientes-importados')
+  },
   async clientes() {
     await w.click('.menu button:has-text("Clientes")')
     await w.waitForTimeout(300)

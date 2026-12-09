@@ -9,7 +9,13 @@ import {
   vencimientoDe
 } from './obligaciones'
 import { FERIADOS_INICIALES } from './feriados'
-import { clienteVacio, type Cliente, type CodigoObligacion, type PasoPlantilla, type Tarea } from './tipos'
+import {
+  clienteVacio,
+  type Cliente,
+  type CodigoObligacion,
+  type PasoPlantilla,
+  type Tarea
+} from './tipos'
 
 const feriados = new Set(FERIADOS_INICIALES.map((f) => f.fecha))
 const plantillas: PasoPlantilla[] = PASOS_INICIALES.map((p, i) => ({ ...p, id: i + 1 }))
@@ -20,8 +26,16 @@ function cliente(cambios: Partial<Cliente>): Cliente {
 
 function tarea(cambios: Partial<Tarea>): Tarea {
   return {
-    id: 1, clienteId: 1, periodo: '2026-11', servicio: 'contabilidad', orden: 1,
-    nombre: 'Paso', obligacion: null, hechoEn: null, hechoPor: null, ...cambios
+    id: 1,
+    clienteId: 1,
+    periodo: '2026-11',
+    servicio: 'contabilidad',
+    orden: 1,
+    nombre: 'Paso',
+    obligacion: null,
+    hechoEn: null,
+    hechoPor: null,
+    ...cambios
   }
 }
 
@@ -55,10 +69,22 @@ describe('pasosAplicables', () => {
     expect(pasosAplicables(c, plantillas, 'mensual')).toHaveLength(0)
   })
   it('con 3 trabajadores no lleva LRE y con 5 sí', () => {
-    const con3 = cliente({ servicios: ['remuneraciones'], tieneTrabajadores: true, nTrabajadores: 3 })
-    const con5 = cliente({ servicios: ['remuneraciones'], tieneTrabajadores: true, nTrabajadores: 5 })
-    expect(pasosAplicables(con3, plantillas, 'mensual').some((p) => p.obligacion === 'LRE')).toBe(false)
-    expect(pasosAplicables(con5, plantillas, 'mensual').some((p) => p.obligacion === 'LRE')).toBe(true)
+    const con3 = cliente({
+      servicios: ['remuneraciones'],
+      tieneTrabajadores: true,
+      nTrabajadores: 3
+    })
+    const con5 = cliente({
+      servicios: ['remuneraciones'],
+      tieneTrabajadores: true,
+      nTrabajadores: 5
+    })
+    expect(pasosAplicables(con3, plantillas, 'mensual').some((p) => p.obligacion === 'LRE')).toBe(
+      false
+    )
+    expect(pasosAplicables(con5, plantillas, 'mensual').some((p) => p.obligacion === 'LRE')).toBe(
+      true
+    )
   })
   it('cliente no electrónico usa F29_PAPEL en sus pasos', () => {
     const c = cliente({ facturadorElectronico: false })
@@ -68,7 +94,9 @@ describe('pasosAplicables', () => {
     expect(pasos.some((p) => p.obligacion === 'F29')).toBe(false)
   })
   it('pasos anuales solo con servicio de renta', () => {
-    expect(pasosAplicables(cliente({ servicios: ['contabilidad'] }), plantillas, 'anual')).toHaveLength(0)
+    expect(
+      pasosAplicables(cliente({ servicios: ['contabilidad'] }), plantillas, 'anual')
+    ).toHaveLength(0)
     expect(pasosAplicables(cliente({ servicios: ['renta'] }), plantillas, 'anual')).toHaveLength(3)
   })
 })

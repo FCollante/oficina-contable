@@ -17,7 +17,6 @@ import type {
 
 type Fila = Record<string, SqlValue>
 
-
 function aCliente(f: Fila): Cliente {
   return {
     id: Number(f.id),
@@ -91,7 +90,9 @@ export class Repositorio {
 
   listarClientes(incluirArchivados = false): Cliente[] {
     const where = incluirArchivados ? '' : 'WHERE archivado = 0'
-    return this.consultar(`SELECT * FROM clientes ${where} ORDER BY nombre COLLATE NOCASE`).map(aCliente)
+    return this.consultar(`SELECT * FROM clientes ${where} ORDER BY nombre COLLATE NOCASE`).map(
+      aCliente
+    )
   }
 
   obtenerCliente(id: number): Cliente | null {
@@ -149,12 +150,19 @@ export class Repositorio {
   // ---------- Claves ----------
 
   listarClaves(clienteId: number): ClaveResumen[] {
-    return this.consultar('SELECT id, nombre, usuario FROM claves WHERE cliente_id = ? ORDER BY id', [clienteId]).map(
-      (f) => ({ id: Number(f.id), nombre: String(f.nombre), usuario: String(f.usuario) })
-    )
+    return this.consultar(
+      'SELECT id, nombre, usuario FROM claves WHERE cliente_id = ? ORDER BY id',
+      [clienteId]
+    ).map((f) => ({ id: Number(f.id), nombre: String(f.nombre), usuario: String(f.usuario) }))
   }
 
-  guardarClave(clienteId: number, nombre: string, usuario: string, valorCifrado: string, id?: number): number {
+  guardarClave(
+    clienteId: number,
+    nombre: string,
+    usuario: string,
+    valorCifrado: string,
+    id?: number
+  ): number {
     if (id) {
       this.ejecutar('UPDATE claves SET nombre = ?, usuario = ?, valor_cifrado = ? WHERE id = ?', [
         nombre,
@@ -164,12 +172,10 @@ export class Repositorio {
       ])
       return id
     }
-    this.ejecutar('INSERT INTO claves (cliente_id, nombre, usuario, valor_cifrado) VALUES (?, ?, ?, ?)', [
-      clienteId,
-      nombre,
-      usuario,
-      valorCifrado
-    ])
+    this.ejecutar(
+      'INSERT INTO claves (cliente_id, nombre, usuario, valor_cifrado) VALUES (?, ?, ?, ?)',
+      [clienteId, nombre, usuario, valorCifrado]
+    )
     return this.ultimoId()
   }
 
@@ -194,7 +200,12 @@ export class Repositorio {
   }
 
   guardarRegla(r: Regla): void {
-    this.ejecutar('UPDATE reglas SET nombre = ?, dia = ?, mes = ? WHERE codigo = ?', [r.nombre, r.dia, r.mes, r.codigo])
+    this.ejecutar('UPDATE reglas SET nombre = ?, dia = ?, mes = ? WHERE codigo = ?', [
+      r.nombre,
+      r.dia,
+      r.mes,
+      r.codigo
+    ])
   }
 
   feriados(): Feriado[] {
@@ -205,7 +216,10 @@ export class Repositorio {
   }
 
   guardarFeriado(f: Feriado): void {
-    this.ejecutar('INSERT OR REPLACE INTO feriados (fecha, nombre) VALUES (?, ?)', [f.fecha, f.nombre])
+    this.ejecutar('INSERT OR REPLACE INTO feriados (fecha, nombre) VALUES (?, ?)', [
+      f.fecha,
+      f.nombre
+    ])
   }
 
   borrarFeriado(fecha: string): void {
@@ -224,21 +238,16 @@ export class Repositorio {
 
   guardarPlantilla(p: Omit<PasoPlantilla, 'id'> & { id?: number }): number {
     if (p.id) {
-      this.ejecutar('UPDATE plantillas SET servicio = ?, orden = ?, nombre = ?, obligacion = ? WHERE id = ?', [
-        p.servicio,
-        p.orden,
-        p.nombre,
-        p.obligacion,
-        p.id
-      ])
+      this.ejecutar(
+        'UPDATE plantillas SET servicio = ?, orden = ?, nombre = ?, obligacion = ? WHERE id = ?',
+        [p.servicio, p.orden, p.nombre, p.obligacion, p.id]
+      )
       return p.id
     }
-    this.ejecutar('INSERT INTO plantillas (servicio, orden, nombre, obligacion) VALUES (?, ?, ?, ?)', [
-      p.servicio,
-      p.orden,
-      p.nombre,
-      p.obligacion
-    ])
+    this.ejecutar(
+      'INSERT INTO plantillas (servicio, orden, nombre, obligacion) VALUES (?, ?, ?, ?)',
+      [p.servicio, p.orden, p.nombre, p.obligacion]
+    )
     return this.ultimoId()
   }
 
@@ -290,7 +299,12 @@ export class Repositorio {
   }
 
   marcarTarea(id: number, hecho: boolean, quien: string): void {
-    if (hecho) this.ejecutar('UPDATE tareas SET hecho_en = ?, hecho_por = ? WHERE id = ?', [ahora(), quien, id])
+    if (hecho)
+      this.ejecutar('UPDATE tareas SET hecho_en = ?, hecho_por = ? WHERE id = ?', [
+        ahora(),
+        quien,
+        id
+      ])
     else this.ejecutar('UPDATE tareas SET hecho_en = NULL, hecho_por = NULL WHERE id = ?', [id])
   }
 

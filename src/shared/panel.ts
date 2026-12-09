@@ -18,7 +18,13 @@ export interface PanelHoy {
   periodoAnual: string | null
   filas: FilaPanel[]
   resumen: { listos: number; total: number }
-  titular: { codigo: CodigoObligacion; nombre: string; fecha: string; diasFaltan: number; clientesFaltan: number } | null
+  titular: {
+    codigo: CodigoObligacion
+    nombre: string
+    fecha: string
+    diasFaltan: number
+    clientesFaltan: number
+  } | null
 }
 
 export interface DatosPanel {
@@ -65,7 +71,9 @@ export function armarPanel(d: DatosPanel): PanelHoy {
     filas.push({
       cliente: { id: c.id, nombre: c.nombre, rut: c.rut },
       estado: estadoCliente(tareas, vencimientos, d.hoy),
-      proximo: proximo ? { ...proximo, nombre: nombres.get(proximo.codigo) ?? proximo.codigo } : null,
+      proximo: proximo
+        ? { ...proximo, nombre: nombres.get(proximo.codigo) ?? proximo.codigo }
+        : null,
       pendientes: tareas.filter((t) => !t.hechoEn).length,
       total: tareas.length,
       tareas
@@ -104,9 +112,14 @@ function calcularTitular(
         set.add(f.cliente.id)
         clientesPorCodigo.set(t.obligacion, set)
       }
-  const candidatos = [...clientesPorCodigo.keys()].map((codigo) => ({ codigo, fecha: vencimientos.get(codigo)! }))
+  const candidatos = [...clientesPorCodigo.keys()].map((codigo) => ({
+    codigo,
+    fecha: vencimientos.get(codigo)!
+  }))
   if (candidatos.length === 0) return null
-  const vencidos = candidatos.filter((c) => c.fecha < hoy).sort((a, b) => a.fecha.localeCompare(b.fecha))
+  const vencidos = candidatos
+    .filter((c) => c.fecha < hoy)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
   const elegido = vencidos[0] ?? candidatos.sort((a, b) => a.fecha.localeCompare(b.fecha))[0]
   return {
     codigo: elegido.codigo,

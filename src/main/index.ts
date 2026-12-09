@@ -5,6 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import { abrirBase } from './db/conexion'
 import { Repositorio } from './db/repositorio'
 import { crearApi, registrarIpc } from './ipc'
+import { crearApiArchivos } from './archivos'
 import { iniciarRegistro, registrar } from './log'
 
 function crearVentana(): void {
@@ -29,7 +30,8 @@ function crearVentana(): void {
   })
 
   ventana.webContents.setWindowOpenHandler((details) => {
-    if (details.url.startsWith('https://') || details.url.startsWith('mailto:')) shell.openExternal(details.url)
+    if (details.url.startsWith('https://') || details.url.startsWith('mailto:'))
+      shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
@@ -47,14 +49,15 @@ async function iniciar(): Promise<void> {
 
   const base = await abrirBase(join(carpetaDatos, 'datos.sqlite'))
   const repo = new Repositorio(base)
-  const api = crearApi(repo)
+  const api = crearApi(repo, crearApiArchivos(repo))
   registrarIpc(api, () => base.guardar())
 
   crearVentana()
 }
 
 // Para pruebas: permite usar otra carpeta de datos sin tocar la real.
-if (process.env['OFICINA_CONTABLE_DATOS']) app.setPath('userData', process.env['OFICINA_CONTABLE_DATOS'])
+if (process.env['OFICINA_CONTABLE_DATOS'])
+  app.setPath('userData', process.env['OFICINA_CONTABLE_DATOS'])
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -76,7 +79,8 @@ if (!app.requestSingleInstanceLock()) {
       registrar('error', 'No se pudo iniciar', e)
       dialog.showErrorBox(
         'Oficina Contable',
-        'El programa no pudo abrir sus datos. Avísale a Fabri.\n\n' + (e instanceof Error ? e.message : String(e))
+        'El programa no pudo abrir sus datos. Avísale a Fabri.\n\n' +
+          (e instanceof Error ? e.message : String(e))
       )
       app.quit()
     }

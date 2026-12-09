@@ -27,7 +27,13 @@ export interface Api {
   archivarCliente(id: number, archivado: boolean): Promise<void>
 
   listarClaves(clienteId: number): Promise<ClaveResumen[]>
-  guardarClave(clienteId: number, nombre: string, usuario: string, valor: string, id?: number): Promise<void>
+  guardarClave(
+    clienteId: number,
+    nombre: string,
+    usuario: string,
+    valor: string,
+    id?: number
+  ): Promise<void>
   verClave(id: number): Promise<string>
   borrarClave(id: number): Promise<void>
 
@@ -46,6 +52,17 @@ export interface Api {
 
   ajustes(): Promise<Ajustes>
   guardarNombreUsuaria(nombre: string): Promise<void>
+
+  /** Abre el cuadro para elegir un Excel y lo lee. null si la usuaria cancela. */
+  elegirExcel(): Promise<{
+    nombreArchivo: string
+    encabezados: string[]
+    filas: unknown[][]
+  } | null>
+  importarClientes(clientes: ClienteNuevo[]): Promise<number>
+  guardarPlantillaExcel(): Promise<boolean>
+  exportarCartera(): Promise<boolean>
+  importarCartera(): Promise<{ nuevos: number; actualizados: number } | null>
 }
 
 export const METODOS_API: (keyof Api)[] = [
@@ -69,7 +86,12 @@ export const METODOS_API: (keyof Api)[] = [
   'tareasCliente',
   'marcarTarea',
   'ajustes',
-  'guardarNombreUsuaria'
+  'guardarNombreUsuaria',
+  'elegirExcel',
+  'importarClientes',
+  'guardarPlantillaExcel',
+  'exportarCartera',
+  'importarCartera'
 ]
 
 /** Respuesta que viaja por IPC: así los errores llegan con su mensaje limpio. */

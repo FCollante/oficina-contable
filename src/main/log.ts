@@ -11,7 +11,12 @@ export function iniciarRegistro(ruta: string): void {
 }
 
 export function registrar(nivel: 'info' | 'error', mensaje: string, detalle?: unknown): void {
-  const extra = detalle instanceof Error ? ` ${detalle.stack ?? detalle.message}` : detalle ? ` ${JSON.stringify(detalle)}` : ''
+  const extra =
+    detalle instanceof Error
+      ? ` ${detalle.stack ?? detalle.message}`
+      : detalle
+        ? ` ${JSON.stringify(detalle)}`
+        : ''
   const linea = `${new Date().toISOString()} [${nivel}] ${mensaje}${extra}\n`
   if (nivel === 'error') console.error(linea.trim())
   if (!rutaRegistro) return

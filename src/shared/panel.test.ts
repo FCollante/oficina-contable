@@ -13,8 +13,16 @@ function cliente(id: number, nombre: string): Cliente {
 let siguienteId = 1
 function tarea(clienteId: number, cambios: Partial<Tarea>): Tarea {
   return {
-    id: siguienteId++, clienteId, periodo: '2026-11', servicio: 'contabilidad', orden: 1,
-    nombre: 'Paso', obligacion: 'F29', hechoEn: null, hechoPor: null, ...cambios
+    id: siguienteId++,
+    clienteId,
+    periodo: '2026-11',
+    servicio: 'contabilidad',
+    orden: 1,
+    nombre: 'Paso',
+    obligacion: 'F29',
+    hechoEn: null,
+    hechoPor: null,
+    ...cambios
   }
 }
 
@@ -28,13 +36,29 @@ describe('armarPanel', () => {
   ]
 
   it('cuenta clientes listos y deja fuera a los sin tareas', () => {
-    const p = armarPanel({ clientes, tareas, reglas, feriados, hoy: '2026-12-09', periodo: '2026-11', periodoAnual: null })
+    const p = armarPanel({
+      clientes,
+      tareas,
+      reglas,
+      feriados,
+      hoy: '2026-12-09',
+      periodo: '2026-11',
+      periodoAnual: null
+    })
     expect(p.resumen).toEqual({ listos: 1, total: 2 })
     expect(p.filas.map((f) => f.cliente.nombre)).toEqual(['Almacén Norte', 'Bodega Sur'])
   })
 
   it('titular muestra el próximo vencimiento con los clientes que faltan', () => {
-    const p = armarPanel({ clientes, tareas, reglas, feriados, hoy: '2026-12-09', periodo: '2026-11', periodoAnual: null })
+    const p = armarPanel({
+      clientes,
+      tareas,
+      reglas,
+      feriados,
+      hoy: '2026-12-09',
+      periodo: '2026-11',
+      periodoAnual: null
+    })
     expect(p.titular).toEqual({
       codigo: 'F29',
       nombre: reglas[0].nombre,
@@ -45,25 +69,50 @@ describe('armarPanel', () => {
   })
 
   it('después del vencimiento la fila queda atrasada y primero', () => {
-    const p = armarPanel({ clientes, tareas, reglas, feriados, hoy: '2026-12-22', periodo: '2026-11', periodoAnual: null })
+    const p = armarPanel({
+      clientes,
+      tareas,
+      reglas,
+      feriados,
+      hoy: '2026-12-22',
+      periodo: '2026-11',
+      periodoAnual: null
+    })
     expect(p.filas[0].estado).toBe('atrasado')
     expect(p.titular?.diasFaltan).toBe(-1)
   })
 
   it('sin nada pendiente no hay titular', () => {
     const listas = tareas.map((t) => ({ ...t, hechoEn: '2026-12-05' }))
-    const p = armarPanel({ clientes, tareas: listas, reglas, feriados, hoy: '2026-12-09', periodo: '2026-11', periodoAnual: null })
+    const p = armarPanel({
+      clientes,
+      tareas: listas,
+      reglas,
+      feriados,
+      hoy: '2026-12-09',
+      periodo: '2026-11',
+      periodoAnual: null
+    })
     expect(p.titular).toBeNull()
   })
 
   it('suma las tareas anuales en temporada de renta', () => {
     const anuales = [tarea(3, { periodo: '2026', servicio: 'renta', obligacion: 'F22' })]
     const p = armarPanel({
-      clientes, tareas: [...tareas, ...anuales], reglas, feriados,
-      hoy: '2027-01-05', periodo: '2026-12', periodoAnual: '2026'
+      clientes,
+      tareas: [...tareas, ...anuales],
+      reglas,
+      feriados,
+      hoy: '2027-01-05',
+      periodo: '2026-12',
+      periodoAnual: '2026'
     })
     const sinTareas = p.filas.find((f) => f.cliente.nombre === 'Sin tareas')!
-    expect(sinTareas.proximo).toEqual({ codigo: 'F22', nombre: 'Operación Renta (F22)', fecha: '2027-04-30' })
+    expect(sinTareas.proximo).toEqual({
+      codigo: 'F22',
+      nombre: 'Operación Renta (F22)',
+      fecha: '2027-04-30'
+    })
   })
 })
 

@@ -6,6 +6,9 @@ import { periodoAnterior } from '../shared/fechas'
 import { validarRut } from '../shared/rut'
 import { cifrar, descifrar } from './claves'
 import { registrar } from './log'
+import { ErrorUsuaria } from './errores'
+
+export { ErrorUsuaria }
 
 export function hoyLocal(): string {
   const d = new Date()
@@ -13,8 +16,9 @@ export function hoyLocal(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
-/** Errores pensados para mostrarse tal cual a la usuaria. */
-export class ErrorUsuaria extends Error {}
+async function noDisponible(): Promise<never> {
+  throw new ErrorUsuaria('Esta opción no está disponible.')
+}
 
 export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
   const quien = (): string => repo.ajuste('nombreUsuaria') || 'Oficina'
@@ -28,9 +32,11 @@ export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
     obtenerCliente: async (id) => repo.obtenerCliente(id),
     guardarCliente: async (c) => {
       if (!c.nombre.trim()) throw new ErrorUsuaria('Falta el nombre del cliente.')
-      if (c.rut.trim() && !validarRut(c.rut)) throw new ErrorUsuaria('El RUT no es válido. Revisa los números y el dígito verificador.')
+      if (c.rut.trim() && !validarRut(c.rut))
+        throw new ErrorUsuaria('El RUT no es válido. Revisa los números y el dígito verificador.')
       const otro = c.rut.trim() ? repo.buscarPorRut(c.rut) : null
-      if (otro && otro.id !== c.id) throw new ErrorUsuaria(`Ya existe un cliente con ese RUT: ${otro.nombre}.`)
+      if (otro && otro.id !== c.id)
+        throw new ErrorUsuaria(`Ya existe un cliente con ese RUT: ${otro.nombre}.`)
       return repo.guardarCliente(c)
     },
     archivarCliente: async (id, archivado) => repo.archivarCliente(id, archivado),
@@ -66,7 +72,10 @@ export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
       const { hoy, periodo, periodoAnual } = periodos()
       repo.asegurarTareas(periodo)
       if (periodoAnual) repo.asegurarTareas(periodoAnual)
-      const tareas = [...repo.tareasDe(periodo), ...(periodoAnual ? repo.tareasDe(periodoAnual) : [])]
+      const tareas = [
+        ...repo.tareasDe(periodo),
+        ...(periodoAnual ? repo.tareasDe(periodoAnual) : [])
+      ]
       return armarPanel({
         clientes: repo.listarClientes(),
         tareas,
@@ -81,7 +90,10 @@ export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
       const { periodo, periodoAnual } = periodos()
       repo.asegurarTareas(periodo)
       if (periodoAnual) repo.asegurarTareas(periodoAnual)
-      const tareas = [...repo.tareasDe(periodo, clienteId), ...(periodoAnual ? repo.tareasDe(periodoAnual, clienteId) : [])]
+      const tareas = [
+        ...repo.tareasDe(periodo, clienteId),
+        ...(periodoAnual ? repo.tareasDe(periodoAnual, clienteId) : [])
+      ]
       return { periodo, periodoAnual, tareas }
     },
     marcarTarea: async (id, hecho) => repo.marcarTarea(id, hecho, quien()),
@@ -91,6 +103,11 @@ export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
       carpetaRespaldo: repo.ajuste('carpetaRespaldo') ?? ''
     }),
     guardarNombreUsuaria: async (nombre) => repo.guardarAjuste('nombreUsuaria', nombre.trim()),
+    elegirExcel: noDisponible,
+    importarClientes: noDisponible,
+    guardarPlantillaExcel: noDisponible,
+    exportarCartera: noDisponible,
+    importarCartera: noDisponible,
     ...extra
   }
   return api
@@ -108,7 +125,10 @@ export function registrarIpc(api: Api, alCambiar: () => void): void {
         if (e instanceof ErrorUsuaria) return { ok: false, error: e.message }
         registrar('error', `Falló ${metodo}`, e)
         const mensaje = e instanceof Error ? e.message : String(e)
-        return { ok: false, error: `Algo salió mal (${mensaje}). Quedó anotado en el registro para revisarlo.` }
+        return {
+          ok: false,
+          error: `Algo salió mal (${mensaje}). Quedó anotado en el registro para revisarlo.`
+        }
       }
     })
   }

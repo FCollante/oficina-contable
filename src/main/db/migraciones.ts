@@ -67,8 +67,14 @@ const MIGRACIONES: ((db: Database) => void)[] = [
       );
     `)
     for (const r of REGLAS_INICIALES)
-      db.run('INSERT INTO reglas (codigo, nombre, dia, mes) VALUES (?, ?, ?, ?)', [r.codigo, r.nombre, r.dia, r.mes])
-    for (const f of FERIADOS_INICIALES) db.run('INSERT INTO feriados (fecha, nombre) VALUES (?, ?)', [f.fecha, f.nombre])
+      db.run('INSERT INTO reglas (codigo, nombre, dia, mes) VALUES (?, ?, ?, ?)', [
+        r.codigo,
+        r.nombre,
+        r.dia,
+        r.mes
+      ])
+    for (const f of FERIADOS_INICIALES)
+      db.run('INSERT INTO feriados (fecha, nombre) VALUES (?, ?)', [f.fecha, f.nombre])
     for (const p of PASOS_INICIALES)
       db.run('INSERT INTO plantillas (servicio, orden, nombre, obligacion) VALUES (?, ?, ?, ?)', [
         p.servicio,

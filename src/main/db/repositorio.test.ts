@@ -26,7 +26,9 @@ describe('siembra inicial', () => {
 
 describe('clientes', () => {
   it('guarda y lee un cliente con sus servicios', () => {
-    const id = repo.guardarCliente(nuevo({ servicios: ['contabilidad', 'renta'], honorario: 85000 }))
+    const id = repo.guardarCliente(
+      nuevo({ servicios: ['contabilidad', 'renta'], honorario: 85000 })
+    )
     const c = repo.obtenerCliente(id)!
     expect(c.nombre).toBe('Ferretería López')
     expect(c.servicios).toEqual(['contabilidad', 'renta'])
@@ -65,7 +67,13 @@ describe('tareas', () => {
     expect(repo.tareasDe('2026-11')).toHaveLength(0)
   })
   it('si se quita un servicio se borran sus tareas no hechas', () => {
-    const id = repo.guardarCliente(nuevo({ servicios: ['contabilidad', 'remuneraciones'], tieneTrabajadores: true, nTrabajadores: 2 }))
+    const id = repo.guardarCliente(
+      nuevo({
+        servicios: ['contabilidad', 'remuneraciones'],
+        tieneTrabajadores: true,
+        nTrabajadores: 2
+      })
+    )
     repo.asegurarTareas('2026-11')
     expect(repo.tareasDe('2026-11', id)).toHaveLength(7)
     const hecha = repo.tareasDe('2026-11', id).find((t) => t.servicio === 'remuneraciones')!

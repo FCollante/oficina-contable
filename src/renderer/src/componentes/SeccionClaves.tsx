@@ -9,7 +9,13 @@ interface Edicion {
   valor: string
 }
 
-export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; rutCliente: string }): React.JSX.Element {
+export function SeccionClaves({
+  clienteId,
+  rutCliente
+}: {
+  clienteId: number
+  rutCliente: string
+}): React.JSX.Element {
   const [claves, setClaves] = useState<ClaveResumen[]>([])
   const [visibles, setVisibles] = useState<Record<number, string>>({})
   const [edicion, setEdicion] = useState<Edicion | null>(null)
@@ -26,7 +32,13 @@ export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; ru
     try {
       const valor = await window.api.verClave(c.id)
       setVisibles((v) => ({ ...v, [c.id]: valor }))
-      setTimeout(() => setVisibles((v) => Object.fromEntries(Object.entries(v).filter(([k]) => Number(k) !== c.id))), 10000)
+      setTimeout(
+        () =>
+          setVisibles((v) =>
+            Object.fromEntries(Object.entries(v).filter(([k]) => Number(k) !== c.id))
+          ),
+        10000
+      )
     } catch (e) {
       mostrar({ tipo: 'error', texto: textoError(e) })
     }
@@ -35,7 +47,10 @@ export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; ru
   const copiar = async (c: ClaveResumen): Promise<void> => {
     try {
       await navigator.clipboard.writeText(await window.api.verClave(c.id))
-      mostrar({ tipo: 'exito', texto: `Clave de ${c.nombre} copiada. Ahora puedes pegarla con Ctrl+V.` })
+      mostrar({
+        tipo: 'exito',
+        texto: `Clave de ${c.nombre} copiada. Ahora puedes pegarla con Ctrl+V.`
+      })
     } catch (e) {
       mostrar({ tipo: 'error', texto: textoError(e) })
     }
@@ -43,9 +58,16 @@ export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; ru
 
   const guardar = async (): Promise<void> => {
     if (!edicion) return
-    if (!edicion.valor) return mostrar({ tipo: 'error', texto: 'Escribe la clave antes de guardar.' })
+    if (!edicion.valor)
+      return mostrar({ tipo: 'error', texto: 'Escribe la clave antes de guardar.' })
     try {
-      await window.api.guardarClave(clienteId, edicion.nombre, edicion.usuario, edicion.valor, edicion.id)
+      await window.api.guardarClave(
+        clienteId,
+        edicion.nombre,
+        edicion.usuario,
+        edicion.valor,
+        edicion.id
+      )
       setEdicion(null)
       cargar()
       mostrar({ tipo: 'exito', texto: 'Clave guardada de forma segura.' })
@@ -65,7 +87,8 @@ export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; ru
     <div className="tarjeta" style={{ marginTop: 20 }}>
       <h2 style={{ marginTop: 0 }}>Claves del cliente</h2>
       <p className="ayuda">
-        Las claves quedan guardadas con candado en este computador. Solo se pueden ver entrando a Windows con tu usuario.
+        Las claves quedan guardadas con candado en este computador. Solo se pueden ver entrando a
+        Windows con tu usuario.
       </p>
       <Mensaje />
       {claves.length === 0 && <p className="ayuda">Todavía no hay claves guardadas.</p>}
@@ -84,7 +107,9 @@ export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; ru
               <tr key={c.id}>
                 <td>{c.nombre}</td>
                 <td>{c.usuario}</td>
-                <td style={{ fontFamily: 'Consolas, monospace' }}>{visibles[c.id] ?? '••••••••'}</td>
+                <td style={{ fontFamily: 'Consolas, monospace' }}>
+                  {visibles[c.id] ?? '••••••••'}
+                </td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <button className="btn secundario chico" onClick={() => ver(c)}>
                     Ver
@@ -94,7 +119,9 @@ export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; ru
                   </button>{' '}
                   <button
                     className="btn secundario chico"
-                    onClick={() => setEdicion({ id: c.id, nombre: c.nombre, usuario: c.usuario, valor: '' })}
+                    onClick={() =>
+                      setEdicion({ id: c.id, nombre: c.nombre, usuario: c.usuario, valor: '' })
+                    }
                   >
                     Cambiar
                   </button>{' '}
@@ -109,13 +136,18 @@ export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; ru
       )}
       <button
         className="btn secundario"
-        onClick={() => setEdicion({ nombre: claves.length === 0 ? 'SII' : '', usuario: rutCliente, valor: '' })}
+        onClick={() =>
+          setEdicion({ nombre: claves.length === 0 ? 'SII' : '', usuario: rutCliente, valor: '' })
+        }
       >
         + Agregar clave
       </button>
 
       {edicion && (
-        <Modal titulo={edicion.id ? 'Cambiar clave' : 'Agregar clave'} onCerrar={() => setEdicion(null)}>
+        <Modal
+          titulo={edicion.id ? 'Cambiar clave' : 'Agregar clave'}
+          onCerrar={() => setEdicion(null)}
+        >
           <div className="campo">
             <label>Para qué es (SII, Previred, banco…)</label>
             <input
@@ -141,7 +173,11 @@ export function SeccionClaves({ clienteId, rutCliente }: { clienteId: number; ru
               onChange={(e) => setEdicion({ ...edicion, valor: e.target.value })}
             />
             <label className="casilla" style={{ fontSize: 16 }}>
-              <input type="checkbox" checked={mostrarValor} onChange={(e) => setMostrarValor(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={mostrarValor}
+                onChange={(e) => setMostrarValor(e.target.checked)}
+              />
               <span>Mostrar lo que escribo</span>
             </label>
           </div>

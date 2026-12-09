@@ -47,12 +47,16 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
   }
 
   const alternarServicio = (s: Servicio, marcado: boolean): void => {
-    cambiar('servicios', marcado ? [...cliente.servicios, s] : cliente.servicios.filter((x) => x !== s))
+    cambiar(
+      'servicios',
+      marcado ? [...cliente.servicios, s] : cliente.servicios.filter((x) => x !== s)
+    )
   }
 
   const revisarRut = (): void => {
     if (!cliente.rut.trim()) return setErrorRut('')
-    if (!validarRut(cliente.rut)) return setErrorRut('Este RUT no es válido. Revisa los números y el dígito verificador.')
+    if (!validarRut(cliente.rut))
+      return setErrorRut('Este RUT no es válido. Revisa los números y el dígito verificador.')
     setErrorRut('')
     setCliente((c) => ({ ...c, rut: formatearRut(c.rut) }))
   }
@@ -74,7 +78,10 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
     if (id === null) return
     await window.api.archivarCliente(id, !cliente.archivado)
     setCliente((c) => ({ ...c, archivado: !c.archivado }))
-    mostrar({ tipo: 'exito', texto: cliente.archivado ? 'El cliente volvió a estar activo.' : 'Cliente archivado.' })
+    mostrar({
+      tipo: 'exito',
+      texto: cliente.archivado ? 'El cliente volvió a estar activo.' : 'Cliente archivado.'
+    })
   }
 
   const marcar = async (t: Tarea, hecho: boolean): Promise<void> => {
@@ -93,10 +100,21 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
       <button className="btn secundario chico" onClick={() => navegar({ pagina: 'clientes' })}>
         ← Volver a clientes
       </button>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginTop: 18
+        }}
+      >
         <h1 style={{ margin: 0 }}>
           {id === null ? 'Nuevo cliente' : cliente.nombre || 'Cliente'}
-          {cliente.archivado && <span className="estado pendiente" style={{ marginLeft: 14 }}>Archivado</span>}
+          {cliente.archivado && (
+            <span className="estado pendiente" style={{ marginLeft: 14 }}>
+              Archivado
+            </span>
+          )}
         </h1>
         {botonGuardar}
       </div>
@@ -114,7 +132,11 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
         <div className="grilla-2">
           <div className="campo">
             <label>Nombre o razón social *</label>
-            <input type="text" value={cliente.nombre} onChange={(e) => cambiar('nombre', e.target.value)} />
+            <input
+              type="text"
+              value={cliente.nombre}
+              onChange={(e) => cambiar('nombre', e.target.value)}
+            />
           </div>
           <div className="campo">
             <label>RUT</label>
@@ -129,7 +151,10 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
           </div>
           <div className="campo">
             <label>Tipo de cliente</label>
-            <select value={cliente.tipo} onChange={(e) => cambiar('tipo', e.target.value as TipoCliente)}>
+            <select
+              value={cliente.tipo}
+              onChange={(e) => cambiar('tipo', e.target.value as TipoCliente)}
+            >
               {Object.entries(NOMBRE_TIPO).map(([valor, texto]) => (
                 <option key={valor} value={valor}>
                   {texto}
@@ -144,12 +169,18 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
               {REGIMENES.map((r) => (
                 <option key={r}>{r}</option>
               ))}
-              {cliente.regimen && !REGIMENES.includes(cliente.regimen) && <option>{cliente.regimen}</option>}
+              {cliente.regimen && !REGIMENES.includes(cliente.regimen) && (
+                <option>{cliente.regimen}</option>
+              )}
             </select>
           </div>
           <div className="campo">
             <label>Rubro</label>
-            <input type="text" value={cliente.rubro} onChange={(e) => cambiar('rubro', e.target.value)} />
+            <input
+              type="text"
+              value={cliente.rubro}
+              onChange={(e) => cambiar('rubro', e.target.value)}
+            />
           </div>
           <div className="campo">
             <label>Honorario mensual que paga a la oficina ($)</label>
@@ -224,7 +255,11 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
           </div>
           <div className="campo">
             <label>Correo</label>
-            <input type="text" value={cliente.correo} onChange={(e) => cambiar('correo', e.target.value)} />
+            <input
+              type="text"
+              value={cliente.correo}
+              onChange={(e) => cambiar('correo', e.target.value)}
+            />
           </div>
           <div className="campo">
             <label>Responsable en la oficina</label>
@@ -237,7 +272,11 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
         </div>
         <div className="campo">
           <label>Notas</label>
-          <textarea rows={4} value={cliente.notas} onChange={(e) => cambiar('notas', e.target.value)} />
+          <textarea
+            rows={4}
+            value={cliente.notas}
+            onChange={(e) => cambiar('notas', e.target.value)}
+          />
         </div>
         {botonGuardar}
       </div>
@@ -246,7 +285,9 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
 
       {id !== null && (
         <div className="tarjeta" style={{ marginTop: 20 }}>
-          <h2 style={{ marginTop: 0 }}>{cliente.archivado ? 'Cliente archivado' : '¿Ya no es cliente?'}</h2>
+          <h2 style={{ marginTop: 0 }}>
+            {cliente.archivado ? 'Cliente archivado' : '¿Ya no es cliente?'}
+          </h2>
           <p className="ayuda">
             {cliente.archivado
               ? 'Puedes volver a activarlo cuando quieras.'

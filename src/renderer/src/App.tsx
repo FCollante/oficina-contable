@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navegacion, NavContext } from './navegacion'
 import { Clientes } from './paginas/Clientes'
 import { FichaCliente } from './paginas/FichaCliente'
+import { Importar } from './paginas/Importar'
 
 const SECCIONES: { pagina: 'hoy' | 'clientes' | 'ajustes'; texto: string }[] = [
   { pagina: 'hoy', texto: 'Hoy' },
@@ -15,6 +16,8 @@ function Pagina({ nav }: { nav: Navegacion }): React.JSX.Element {
       return <Clientes />
     case 'ficha':
       return <FichaCliente key={nav.id ?? 'nuevo'} id={nav.id} />
+    case 'importar':
+      return <Importar />
     default:
       return <h1>{nav.pagina}</h1>
   }
@@ -22,7 +25,8 @@ function Pagina({ nav }: { nav: Navegacion }): React.JSX.Element {
 
 function App(): React.JSX.Element {
   const [nav, setNav] = useState<Navegacion>({ pagina: 'hoy' })
-  const seccionActiva = nav.pagina === 'ficha' || nav.pagina === 'importar' ? 'clientes' : nav.pagina
+  const seccionActiva =
+    nav.pagina === 'ficha' || nav.pagina === 'importar' ? 'clientes' : nav.pagina
 
   return (
     <NavContext.Provider value={setNav}>
