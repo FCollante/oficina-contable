@@ -39,7 +39,12 @@ export function respaldar(rutaBase: string, carpeta: string, ahora: Date, maxCop
 }
 
 /** Hace un respaldo si el último tiene más de 20 horas. Devuelve la ruta del respaldo nuevo o null. */
-export function respaldarSiCorresponde(rutaBase: string, carpeta: string, ahora: Date, maxCopias = 30): string | null {
+export function respaldarSiCorresponde(
+  rutaBase: string,
+  carpeta: string,
+  ahora: Date,
+  maxCopias = 30
+): string | null {
   if (!existsSync(rutaBase)) return null
   const ultimo = listarRespaldos(carpeta)[0]
   if (ultimo) {
@@ -55,6 +60,7 @@ export function respaldarSiCorresponde(rutaBase: string, carpeta: string, ahora:
 /** Reemplaza la base por un respaldo. Antes deja una copia de la base actual en la carpeta del respaldo. */
 export function restaurar(rutaRespaldo: string, rutaBase: string, ahora: Date): void {
   const carpeta = join(rutaRespaldo, '..')
-  if (existsSync(rutaBase)) copyFileSync(rutaBase, join(carpeta, `antes-de-restaurar-${sello(ahora)}.sqlite`))
+  if (existsSync(rutaBase))
+    copyFileSync(rutaBase, join(carpeta, `antes-de-restaurar-${sello(ahora)}.sqlite`))
   copyFileSync(rutaRespaldo, rutaBase)
 }

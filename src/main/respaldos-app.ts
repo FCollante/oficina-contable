@@ -8,7 +8,9 @@ import { registrar } from './log'
 import { listarRespaldos, respaldar, respaldarSiCorresponde, restaurar } from './respaldo'
 
 export function carpetaRespaldos(repo: Repositorio): string {
-  return repo.ajuste('carpetaRespaldo') || join(app.getPath('documents'), 'Oficina Contable - Respaldos')
+  return (
+    repo.ajuste('carpetaRespaldo') || join(app.getPath('documents'), 'Oficina Contable - Respaldos')
+  )
 }
 
 /** Respalda al abrir y revisa cada hora mientras el programa está abierto. */

@@ -30,7 +30,9 @@ describe('respaldarSiCorresponde', () => {
   })
   it('si no existe la base no hace nada', () => {
     const { carpeta } = preparar()
-    expect(respaldarSiCorresponde(join(carpeta, 'no-existe.sqlite'), carpeta, new Date())).toBeNull()
+    expect(
+      respaldarSiCorresponde(join(carpeta, 'no-existe.sqlite'), carpeta, new Date())
+    ).toBeNull()
   })
 })
 

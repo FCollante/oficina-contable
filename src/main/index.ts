@@ -8,6 +8,7 @@ import { crearApi, registrarIpc } from './ipc'
 import { crearApiArchivos } from './archivos'
 import { crearApiRespaldos, iniciarRespaldoAutomatico, carpetaRespaldos } from './respaldos-app'
 import { iniciarRegistro, registrar } from './log'
+import { revisarActualizaciones } from './actualizar'
 
 function crearVentana(): void {
   const ventana = new BrowserWindow({
@@ -57,11 +58,14 @@ async function iniciar(): Promise<void> {
 
   crearVentana()
   iniciarRespaldoAutomatico(repo, base)
+  revisarActualizaciones()
 }
 
 // Para pruebas: permite usar otra carpeta de datos sin tocar la real.
-if (process.env['OFICINA_CONTABLE_DATOS'])
+if (process.env['OFICINA_CONTABLE_DATOS']) {
   app.setPath('userData', process.env['OFICINA_CONTABLE_DATOS'])
+  app.setPath('documents', join(process.env['OFICINA_CONTABLE_DATOS'], 'Documentos'))
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
