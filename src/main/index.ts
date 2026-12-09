@@ -53,6 +53,9 @@ async function iniciar(): Promise<void> {
   crearVentana()
 }
 
+// Para pruebas: permite usar otra carpeta de datos sin tocar la real.
+if (process.env['OFICINA_CONTABLE_DATOS']) app.setPath('userData', process.env['OFICINA_CONTABLE_DATOS'])
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {

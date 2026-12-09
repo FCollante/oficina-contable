@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Navegacion, NavContext } from './navegacion'
+import { Clientes } from './paginas/Clientes'
+import { FichaCliente } from './paginas/FichaCliente'
 
 const SECCIONES: { pagina: 'hoy' | 'clientes' | 'ajustes'; texto: string }[] = [
   { pagina: 'hoy', texto: 'Hoy' },
@@ -9,6 +11,10 @@ const SECCIONES: { pagina: 'hoy' | 'clientes' | 'ajustes'; texto: string }[] = [
 
 function Pagina({ nav }: { nav: Navegacion }): React.JSX.Element {
   switch (nav.pagina) {
+    case 'clientes':
+      return <Clientes />
+    case 'ficha':
+      return <FichaCliente key={nav.id ?? 'nuevo'} id={nav.id} />
     default:
       return <h1>{nav.pagina}</h1>
   }
