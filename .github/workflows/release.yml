@@ -20,6 +20,15 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Se crea el borrador antes: si no, electron-builder sube los archivos en paralelo y crea dos releases.
+      - name: Crear borrador de la versión
+        run: gh release create "${{ github.ref_name }}" --draft --title "Oficina Contable ${{ github.ref_name }}" --notes "Versión nueva. Los programas instalados se actualizan solos."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar la versión
+        run: gh release edit "${{ github.ref_name }}" --draft=false --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
