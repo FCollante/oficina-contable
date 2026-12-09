@@ -108,6 +108,11 @@ export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
     guardarPlantillaExcel: noDisponible,
     exportarCartera: noDisponible,
     importarCartera: noDisponible,
+    listarRespaldos: noDisponible,
+    respaldarAhora: noDisponible,
+    restaurarRespaldo: noDisponible,
+    elegirCarpetaRespaldo: noDisponible,
+    abrirCarpetaRespaldos: noDisponible,
     ...extra
   }
   return api

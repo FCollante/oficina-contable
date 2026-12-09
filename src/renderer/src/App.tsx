@@ -3,6 +3,7 @@ import { Navegacion, NavContext } from './navegacion'
 import { Clientes } from './paginas/Clientes'
 import { FichaCliente } from './paginas/FichaCliente'
 import { Importar } from './paginas/Importar'
+import { Ajustes } from './paginas/Ajustes'
 
 const SECCIONES: { pagina: 'hoy' | 'clientes' | 'ajustes'; texto: string }[] = [
   { pagina: 'hoy', texto: 'Hoy' },
@@ -16,6 +17,8 @@ function Pagina({ nav }: { nav: Navegacion }): React.JSX.Element {
       return <Clientes />
     case 'ficha':
       return <FichaCliente key={nav.id ?? 'nuevo'} id={nav.id} />
+    case 'ajustes':
+      return <Ajustes />
     case 'importar':
       return <Importar />
     default:

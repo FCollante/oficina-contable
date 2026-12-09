@@ -6,6 +6,7 @@ import { abrirBase } from './db/conexion'
 import { Repositorio } from './db/repositorio'
 import { crearApi, registrarIpc } from './ipc'
 import { crearApiArchivos } from './archivos'
+import { crearApiRespaldos, iniciarRespaldoAutomatico, carpetaRespaldos } from './respaldos-app'
 import { iniciarRegistro, registrar } from './log'
 
 function crearVentana(): void {
@@ -49,10 +50,13 @@ async function iniciar(): Promise<void> {
 
   const base = await abrirBase(join(carpetaDatos, 'datos.sqlite'))
   const repo = new Repositorio(base)
-  const api = crearApi(repo, crearApiArchivos(repo))
+  const api = crearApi(repo, { ...crearApiArchivos(repo), ...crearApiRespaldos(repo, base) })
+  const ajustes = api.ajustes
+  api.ajustes = async () => ({ ...(await ajustes()), carpetaRespaldo: carpetaRespaldos(repo) })
   registrarIpc(api, () => base.guardar())
 
   crearVentana()
+  iniciarRespaldoAutomatico(repo, base)
 }
 
 // Para pruebas: permite usar otra carpeta de datos sin tocar la real.

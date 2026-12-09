@@ -30,7 +30,8 @@ export function Importar(): React.JSX.Element {
     try {
       const a = await window.api.elegirExcel()
       if (!a) return
-      if (a.filas.length === 0) return mostrar({ tipo: 'error', texto: 'Ese Excel no tiene filas con datos.' })
+      if (a.filas.length === 0)
+        return mostrar({ tipo: 'error', texto: 'Ese Excel no tiene filas con datos.' })
       setArchivo(a)
       setMapeo(sugerirMapeo(a.encabezados))
       setPaso(2)
@@ -63,7 +64,10 @@ export function Importar(): React.JSX.Element {
   const plantilla = async (): Promise<void> => {
     try {
       if (await window.api.guardarPlantillaExcel())
-        mostrar({ tipo: 'exito', texto: 'Plantilla guardada. Ábrela, llénala con tus clientes y vuelve aquí.' })
+        mostrar({
+          tipo: 'exito',
+          texto: 'Plantilla guardada. Ábrela, llénala con tus clientes y vuelve aquí.'
+        })
     } catch (e) {
       mostrar({ tipo: 'error', texto: textoError(e) })
     }
@@ -72,7 +76,10 @@ export function Importar(): React.JSX.Element {
   const exportarCartera = async (): Promise<void> => {
     try {
       if (await window.api.exportarCartera())
-        mostrar({ tipo: 'exito', texto: 'Cartera guardada. Pásala al otro computador por pendrive o correo.' })
+        mostrar({
+          tipo: 'exito',
+          texto: 'Cartera guardada. Pásala al otro computador por pendrive o correo.'
+        })
     } catch (e) {
       mostrar({ tipo: 'error', texto: textoError(e) })
     }
@@ -81,7 +88,11 @@ export function Importar(): React.JSX.Element {
   const importarCartera = async (): Promise<void> => {
     try {
       const r = await window.api.importarCartera()
-      if (r) mostrar({ tipo: 'exito', texto: `Listo: ${r.nuevos} clientes nuevos y ${r.actualizados} actualizados.` })
+      if (r)
+        mostrar({
+          tipo: 'exito',
+          texto: `Listo: ${r.nuevos} clientes nuevos y ${r.actualizados} actualizados.`
+        })
     } catch (e) {
       mostrar({ tipo: 'error', texto: textoError(e) })
     }
@@ -101,8 +112,8 @@ export function Importar(): React.JSX.Element {
           <div className="tarjeta">
             <h2 style={{ marginTop: 0 }}>1. Elige tu Excel</h2>
             <p>
-              Sirve cualquier Excel donde la primera fila tenga los títulos de las columnas (por ejemplo: Nombre, RUT,
-              Correo) y desde la segunda fila un cliente por fila.
+              Sirve cualquier Excel donde la primera fila tenga los títulos de las columnas (por
+              ejemplo: Nombre, RUT, Correo) y desde la segunda fila un cliente por fila.
             </p>
             <div className="fila-botones">
               <button className="btn" onClick={elegir}>
@@ -116,7 +127,8 @@ export function Importar(): React.JSX.Element {
           <div className="tarjeta">
             <h2 style={{ marginTop: 0 }}>Pasar clientes entre computadores</h2>
             <p className="ayuda">
-              Para copiar tu cartera al computador de otra persona de la oficina. Las claves no se copian.
+              Para copiar tu cartera al computador de otra persona de la oficina. Las claves no se
+              copian.
             </p>
             <div className="fila-botones">
               <button className="btn secundario" onClick={exportarCartera}>
@@ -134,8 +146,8 @@ export function Importar(): React.JSX.Element {
         <div className="tarjeta">
           <h2 style={{ marginTop: 0 }}>2. ¿Qué columna es cada dato?</h2>
           <p>
-            Revisé <b>{archivo.nombreArchivo}</b> ({archivo.filas.length} filas) y adiviné las columnas. Corrige lo que
-            esté mal. Solo el nombre es obligatorio.
+            Revisé <b>{archivo.nombreArchivo}</b> ({archivo.filas.length} filas) y adiviné las
+            columnas. Corrige lo que esté mal. Solo el nombre es obligatorio.
           </p>
           <table className="tabla">
             <thead>
@@ -157,7 +169,10 @@ export function Importar(): React.JSX.Element {
                       <select
                         value={col ?? ''}
                         onChange={(e) =>
-                          setMapeo({ ...mapeo, [campo]: e.target.value === '' ? null : Number(e.target.value) })
+                          setMapeo({
+                            ...mapeo,
+                            [campo]: e.target.value === '' ? null : Number(e.target.value)
+                          })
                         }
                       >
                         <option value="">— No está en el Excel —</option>
@@ -168,7 +183,9 @@ export function Importar(): React.JSX.Element {
                         ))}
                       </select>
                     </td>
-                    <td className="ayuda">{col === null ? '' : String(archivo.filas[0]?.[col] ?? '')}</td>
+                    <td className="ayuda">
+                      {col === null ? '' : String(archivo.filas[0]?.[col] ?? '')}
+                    </td>
                   </tr>
                 )
               })}
@@ -212,8 +229,8 @@ export function Importar(): React.JSX.Element {
           {resultado.validos.length > 0 && (
             <>
               <p className="ayuda">
-                Los servicios se marcaron solos (contabilidad mensual y renta; remuneraciones si tienen trabajadores).
-                Después puedes cambiarlos en la ficha de cada cliente.
+                Los servicios se marcaron solos (contabilidad mensual y renta; remuneraciones si
+                tienen trabajadores). Después puedes cambiarlos en la ficha de cada cliente.
               </p>
               <table className="tabla">
                 <thead>

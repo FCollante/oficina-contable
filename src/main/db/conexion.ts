@@ -9,6 +9,8 @@ export interface Base {
   ruta: string | null
   /** Escribe la base al disco (archivo temporal + renombrar, para no dejarla a medias). */
   guardar(): void
+  /** Deja de escribir al disco (se usa antes de restaurar un respaldo y reiniciar). */
+  bloquear(): void
 }
 
 export async function abrirBase(ruta: string | null): Promise<Base> {
@@ -16,11 +18,15 @@ export async function abrirBase(ruta: string | null): Promise<Base> {
   const db = ruta && existsSync(ruta) ? new SQL.Database(readFileSync(ruta)) : new SQL.Database()
   db.run('PRAGMA foreign_keys = ON')
   migrar(db)
+  let bloqueada = false
   const base: Base = {
     db,
     ruta,
+    bloquear() {
+      bloqueada = true
+    },
     guardar() {
-      if (!ruta) return
+      if (!ruta || bloqueada) return
       mkdirSync(dirname(ruta), { recursive: true })
       const temporal = `${ruta}.tmp`
       writeFileSync(temporal, Buffer.from(db.export()))

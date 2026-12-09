@@ -63,6 +63,13 @@ export interface Api {
   guardarPlantillaExcel(): Promise<boolean>
   exportarCartera(): Promise<boolean>
   importarCartera(): Promise<{ nuevos: number; actualizados: number } | null>
+
+  listarRespaldos(): Promise<{ nombre: string; ruta: string; fecha: string }[]>
+  respaldarAhora(): Promise<string>
+  /** Reemplaza los datos por el respaldo y reinicia el programa. */
+  restaurarRespaldo(ruta: string): Promise<void>
+  elegirCarpetaRespaldo(): Promise<string | null>
+  abrirCarpetaRespaldos(): Promise<void>
 }
 
 export const METODOS_API: (keyof Api)[] = [
@@ -91,7 +98,12 @@ export const METODOS_API: (keyof Api)[] = [
   'importarClientes',
   'guardarPlantillaExcel',
   'exportarCartera',
-  'importarCartera'
+  'importarCartera',
+  'listarRespaldos',
+  'respaldarAhora',
+  'restaurarRespaldo',
+  'elegirCarpetaRespaldo',
+  'abrirCarpetaRespaldos'
 ]
 
 /** Respuesta que viaja por IPC: así los errores llegan con su mensaje limpio. */
