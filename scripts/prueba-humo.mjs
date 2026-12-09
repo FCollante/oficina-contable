@@ -1,7 +1,7 @@
 // Prueba de humo del programa empaquetado: crea un cliente, cierra, reabre y revisa que siga ahí.
 // Uso: node scripts/prueba-humo.mjs release/win-unpacked/OficinaContable.exe
 import { _electron as electron } from 'playwright'
-import { mkdtempSync, existsSync } from 'fs'
+import { mkdtempSync, existsSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -26,9 +26,23 @@ await app.close()
 
 ;({ app, w } = await abrir())
 await w.click('.menu button:has-text("Clientes")')
-const ok = await w.waitForSelector('text=Cliente de Prueba', { timeout: 5000 }).then(() => true, () => false)
+const ok = await w.waitForSelector('text=Cliente de Prueba', { timeout: 5000 }).then(
+  () => true,
+  () => false
+)
 const respaldo = existsSync(join(datos, 'Documentos', 'Oficina Contable - Respaldos'))
 await app.close()
 console.log(ok ? 'OK: el cliente sigue ahí después de reabrir' : 'FALLA: el cliente no aparece')
 console.log(respaldo ? 'OK: respaldo automático creado' : 'FALLA: no hay respaldo')
-process.exit(ok && respaldo ? 0 : 1)
+
+// Se daña el archivo de datos: debe recuperarse solo desde el respaldo.
+writeFileSync(join(datos, 'datos.sqlite'), Buffer.alloc(4096))
+;({ app, w } = await abrir())
+await w.click('.menu button:has-text("Clientes")')
+const recuperado = await w.waitForSelector('text=Cliente de Prueba', { timeout: 5000 }).then(
+  () => true,
+  () => false
+)
+await app.close()
+console.log(recuperado ? 'OK: se recuperó solo tras dañar el archivo' : 'FALLA: no se recuperó')
+process.exit(ok && respaldo && recuperado ? 0 : 1)

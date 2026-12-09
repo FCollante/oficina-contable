@@ -8,7 +8,10 @@ import ExcelJS from 'exceljs'
 
 const salida = process.argv[2] ?? 'capturas'
 const datos = mkdtempSync(join(tmpdir(), 'oc-prueba-'))
-const app = await electron.launch({ args: ['.'], env: { ...process.env, OFICINA_CONTABLE_DATOS: datos } })
+const app = await electron.launch({
+  args: ['.'],
+  env: { ...process.env, OFICINA_CONTABLE_DATOS: datos }
+})
 const w = await app.firstWindow()
 await w.setViewportSize({ width: 1366, height: 800 }).catch(() => {})
 await w.waitForTimeout(1200)

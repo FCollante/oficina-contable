@@ -90,15 +90,19 @@ export function vencimientoDe(
   return vencimientoAnual(anio, regla.mes, regla.dia, feriados)
 }
 
-export function estadoCliente(
-  tareas: Tarea[],
-  vencimientos: Map<CodigoObligacion, string>,
-  hoy: string
-): Estado {
+/** Fecha de vencimiento de una tarea: por código (solo el período actual) o calculada por tarea. */
+export type Vencimientos = Map<CodigoObligacion, string> | ((t: Tarea) => string | undefined)
+
+function fechaDe(v: Vencimientos, t: Tarea): string | undefined {
+  if (!t.obligacion) return undefined
+  return typeof v === 'function' ? v(t) : v.get(t.obligacion)
+}
+
+export function estadoCliente(tareas: Tarea[], vencimientos: Vencimientos, hoy: string): Estado {
   const pendientes = tareas.filter((t) => !t.hechoEn)
   if (pendientes.length === 0) return 'listo'
   const vencida = pendientes.some((t) => {
-    const fecha = t.obligacion ? vencimientos.get(t.obligacion) : undefined
+    const fecha = fechaDe(vencimientos, t)
     return fecha !== undefined && hoy > fecha
   })
   if (vencida) return 'atrasado'
@@ -107,12 +111,12 @@ export function estadoCliente(
 
 export function proximoVencimiento(
   tareas: Tarea[],
-  vencimientos: Map<CodigoObligacion, string>
+  vencimientos: Vencimientos
 ): { codigo: CodigoObligacion; fecha: string } | null {
   let mejor: { codigo: CodigoObligacion; fecha: string } | null = null
   for (const t of tareas) {
     if (t.hechoEn || !t.obligacion) continue
-    const fecha = vencimientos.get(t.obligacion)
+    const fecha = fechaDe(vencimientos, t)
     if (fecha && (!mejor || fecha < mejor.fecha)) mejor = { codigo: t.obligacion, fecha }
   }
   return mejor

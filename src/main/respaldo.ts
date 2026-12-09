@@ -1,4 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, unlinkSync } from 'fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync
+} from 'fs'
 import { join } from 'path'
 
 export interface Respaldo {
@@ -52,15 +60,47 @@ export function respaldarSiCorresponde(
     const [a, m, d] = f.split('-').map(Number)
     const [hh, mm] = h.split(':').map(Number)
     const horas = (ahora.getTime() - new Date(a, m - 1, d, hh, mm).getTime()) / 3_600_000
-    if (horas < HORAS_ENTRE_RESPALDOS) return null
+    // Si el último respaldo tiene fecha futura (reloj mal puesto) no se espera: se respalda igual.
+    if (horas >= 0 && horas < HORAS_ENTRE_RESPALDOS) return null
   }
+  return respaldar(rutaBase, carpeta, ahora, maxCopias)
+}
+
+/** Hace un respaldo solo si los datos cambiaron desde la última copia (se usa al cerrar el programa). */
+export function respaldarSiCambio(
+  rutaBase: string,
+  carpeta: string,
+  ahora: Date,
+  maxCopias = 30
+): string | null {
+  if (!existsSync(rutaBase)) return null
+  const ultimo = listarRespaldos(carpeta)[0]
+  if (ultimo && readFileSync(ultimo.ruta).equals(readFileSync(rutaBase))) return null
   return respaldar(rutaBase, carpeta, ahora, maxCopias)
 }
 
 /** Reemplaza la base por un respaldo. Antes deja una copia de la base actual en la carpeta del respaldo. */
 export function restaurar(rutaRespaldo: string, rutaBase: string, ahora: Date): void {
+  if (!existsSync(rutaRespaldo)) throw new Error(`No existe el respaldo ${rutaRespaldo}`)
   const carpeta = join(rutaRespaldo, '..')
   if (existsSync(rutaBase))
     copyFileSync(rutaBase, join(carpeta, `antes-de-restaurar-${sello(ahora)}.sqlite`))
-  copyFileSync(rutaRespaldo, rutaBase)
+  const temporal = `${rutaBase}.restaurando`
+  copyFileSync(rutaRespaldo, temporal)
+  renameSync(temporal, rutaBase)
+}
+
+/**
+ * Restaura y recién entonces deja de guardar la base en memoria (para que no pise el archivo restaurado).
+ * Si la copia falla, la base sigue guardando normalmente.
+ */
+export function restaurarSeguro(
+  base: { ruta: string | null; guardar(): void; bloquear(): void },
+  rutaRespaldo: string,
+  ahora: Date
+): void {
+  if (!base.ruta) throw new Error('La base no tiene archivo')
+  base.guardar()
+  restaurar(rutaRespaldo, base.ruta, ahora)
+  base.bloquear()
 }

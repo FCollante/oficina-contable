@@ -58,3 +58,28 @@ describe('cartera', () => {
     await expect(leerCartera(ruta)).rejects.toThrow('no es una cartera')
   })
 })
+
+describe('CSV', () => {
+  it('lee CSV con punto y coma y tildes en ANSI (como lo guarda Excel en Chile)', async () => {
+    const ruta = join(carpeta, 'clientes.csv')
+    const { writeFileSync } = await import('fs')
+    const contenido = ['Nombre;RUT;Giro', '"Peña; Hijos";76.086.428-5;Panadería', ''].join(
+      String.fromCharCode(13, 10)
+    )
+    writeFileSync(ruta, Buffer.from(contenido, 'latin1'))
+    const r = await leerExcel(ruta)
+    expect(r.encabezados).toEqual(['Nombre', 'RUT', 'Giro'])
+    expect(r.filas).toEqual([['Peña; Hijos', '76.086.428-5', 'Panadería']])
+  })
+  it('lee CSV con coma en UTF-8 con BOM', async () => {
+    const ruta = join(carpeta, 'clientes2.csv')
+    const { writeFileSync } = await import('fs')
+    const contenido =
+      String.fromCharCode(0xfeff) +
+      ['Nombre,RUT', 'Ñandú SpA,76.086.428-5', ''].join(String.fromCharCode(10))
+    writeFileSync(ruta, contenido, 'utf-8')
+    const r = await leerExcel(ruta)
+    expect(r.encabezados).toEqual(['Nombre', 'RUT'])
+    expect(r.filas).toEqual([['Ñandú SpA', '76.086.428-5']])
+  })
+})

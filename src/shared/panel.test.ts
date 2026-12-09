@@ -124,3 +124,26 @@ describe('periodoAnualVigente', () => {
     expect(periodoAnualVigente('2027-05-01')).toBeNull()
   })
 })
+
+describe('tareas atrasadas de meses anteriores', () => {
+  it('una tarea de octubre sin hacer deja al cliente atrasado en diciembre', () => {
+    const clientes = [cliente(1, 'Bodega Sur')]
+    const tareas = [
+      tarea(1, { periodo: '2026-11', obligacion: 'F29' }),
+      tarea(1, { periodo: '2026-10', obligacion: 'PREVIRED' })
+    ]
+    const p = armarPanel({
+      clientes,
+      tareas,
+      reglas,
+      feriados,
+      hoy: '2026-12-09',
+      periodo: '2026-11',
+      periodoAnual: null
+    })
+    expect(p.filas[0].estado).toBe('atrasado')
+    expect(p.filas[0].total).toBe(2)
+    expect(p.titular?.codigo).toBe('PREVIRED')
+    expect(p.titular?.fecha).toBe('2026-11-13')
+  })
+})

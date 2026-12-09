@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs'
 import ExcelJS from 'exceljs'
 import { readFile, writeFile } from 'fs/promises'
 import { CAMPOS, NOMBRE_CAMPO } from '../shared/importar'
@@ -26,9 +27,9 @@ function valorCelda(v: ExcelJS.CellValue): string | number | null {
 
 /** Lee la primera hoja: la fila 1 son los encabezados. */
 export async function leerExcel(ruta: string): Promise<ExcelLeido> {
+  if (ruta.toLowerCase().endsWith('.csv')) return leerCsv(readFileSync(ruta))
   const libro = new ExcelJS.Workbook()
-  if (ruta.toLowerCase().endsWith('.csv')) await libro.csv.readFile(ruta)
-  else await libro.xlsx.readFile(ruta)
+  await libro.xlsx.readFile(ruta)
   const hoja = libro.worksheets[0]
   if (!hoja) return { encabezados: [], filas: [] }
   const ancho = hoja.columnCount
@@ -89,4 +90,51 @@ export async function leerCartera(ruta: string): Promise<ClienteNuevo[]> {
     ...(c as Partial<ClienteNuevo>),
     id: undefined
   }))
+}
+
+/** CSV: detecta UTF-8 o ANSI (windows-1252, como lo guarda Excel en Chile) y el separador (; , o tabulación). */
+export function leerCsv(bytes: Buffer): ExcelLeido {
+  let texto = new TextDecoder('utf-8').decode(bytes)
+  if (texto.includes('�')) texto = new TextDecoder('windows-1252').decode(bytes)
+  texto = texto.replace(/^﻿/, '')
+  const primera = texto.split(/\r?\n/)[0] ?? ''
+  const separador = [';', ',', '\t'].reduce((a, b) =>
+    primera.split(b).length > primera.split(a).length ? b : a
+  )
+  const filas: string[][] = []
+  let fila: string[] = []
+  let campo = ''
+  let comillas = false
+  for (let i = 0; i < texto.length; i++) {
+    const ch = texto[i]
+    if (comillas) {
+      if (ch === '"' && texto[i + 1] === '"') {
+        campo += '"'
+        i++
+      } else if (ch === '"') comillas = false
+      else campo += ch
+    } else if (ch === '"') comillas = true
+    else if (ch === separador) {
+      fila.push(campo)
+      campo = ''
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && texto[i + 1] === '\n') i++
+      fila.push(campo)
+      filas.push(fila)
+      fila = []
+      campo = ''
+    } else campo += ch
+  }
+  if (campo !== '' || fila.length) {
+    fila.push(campo)
+    filas.push(fila)
+  }
+  const [cabeza = [], ...resto] = filas
+  const ancho = cabeza.length
+  return {
+    encabezados: cabeza.map((c) => c.trim()),
+    filas: resto
+      .filter((f) => f.some((c) => c.trim() !== ''))
+      .map((f) => Array.from({ length: ancho }, (_, i) => (f[i] ?? '').trim()))
+  }
 }

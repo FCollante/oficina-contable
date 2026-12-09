@@ -6,7 +6,12 @@ import { abrirBase } from './db/conexion'
 import { Repositorio } from './db/repositorio'
 import { crearApi, registrarIpc } from './ipc'
 import { crearApiArchivos } from './archivos'
-import { crearApiRespaldos, iniciarRespaldoAutomatico, carpetaRespaldos } from './respaldos-app'
+import {
+  crearApiRespaldos,
+  iniciarRespaldoAutomatico,
+  carpetaRespaldos,
+  carpetasParaRecuperar
+} from './respaldos-app'
 import { iniciarRegistro, registrar } from './log'
 import { revisarActualizaciones } from './actualizar'
 
@@ -44,12 +49,29 @@ function crearVentana(): void {
   }
 }
 
+function avisarRecuperacion(desde: string | null): void {
+  registrar('error', `Base dañada; recuperada desde ${desde ?? 'cero'}`)
+  const [fecha, hora] = (desde ?? '').split(' ')
+  const detalle = desde
+    ? `Se recuperó la copia de respaldo del ${fecha.split('-').reverse().join('-')} a las ${hora}. Lo que hiciste después de esa hora hay que volver a anotarlo.`
+    : 'No encontré copias de respaldo, así que el programa partió vacío. Si tienes una copia en otra carpeta o pendrive, ve a Ajustes → Respaldos.'
+  dialog.showMessageBox({
+    type: 'warning',
+    title: 'Oficina Contable',
+    message: 'El archivo de datos estaba dañado.',
+    detail: `${detalle}
+
+El archivo dañado quedó guardado aparte por si acaso.`,
+    buttons: ['Entendido']
+  })
+}
+
 async function iniciar(): Promise<void> {
   const carpetaDatos = app.getPath('userData')
   iniciarRegistro(join(carpetaDatos, 'registro.log'))
   registrar('info', `Inicio versión ${app.getVersion()}`)
 
-  const base = await abrirBase(join(carpetaDatos, 'datos.sqlite'))
+  const base = await abrirBase(join(carpetaDatos, 'datos.sqlite'), carpetasParaRecuperar())
   const repo = new Repositorio(base)
   const api = crearApi(repo, { ...crearApiArchivos(repo), ...crearApiRespaldos(repo, base) })
   const ajustes = api.ajustes
@@ -57,6 +79,7 @@ async function iniciar(): Promise<void> {
   registrarIpc(api, () => base.guardar())
 
   crearVentana()
+  if (base.recuperacion) avisarRecuperacion(base.recuperacion.desde)
   iniciarRespaldoAutomatico(repo, base)
   revisarActualizaciones()
 }

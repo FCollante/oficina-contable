@@ -129,3 +129,41 @@ describe('archivo en disco', () => {
     expect(otra.reglas()).toHaveLength(7)
   })
 })
+
+describe('cambios en pasos y tareas antiguas', () => {
+  it('renombrar un paso renombra sus tareas sin perder lo marcado', () => {
+    repo.guardarCliente(nuevo({}))
+    repo.asegurarTareas('2026-11')
+    const t = repo.tareasDe('2026-11').find((x) => x.nombre === 'F29 pagado o cliente avisado')!
+    repo.marcarTarea(t.id, true, 'Ana')
+    const paso = repo.plantillas().find((p) => p.nombre === 'F29 pagado o cliente avisado')!
+    repo.guardarPlantilla({ ...paso, nombre: 'F29 pagado' })
+    repo.asegurarTareas('2026-11')
+    const tareas = repo.tareasDe('2026-11')
+    expect(tareas).toHaveLength(4)
+    expect(tareas.find((x) => x.nombre === 'F29 pagado')?.hechoEn).not.toBeNull()
+  })
+  it('tareasPendientesAnteriores trae lo vencido sin hacer de otros períodos', () => {
+    const id = repo.guardarCliente(nuevo({}))
+    repo.asegurarTareas('2026-10')
+    repo.asegurarTareas('2026-11')
+    const viejas = repo.tareasPendientesAnteriores(['2026-11'])
+    expect(viejas.every((t) => t.periodo === '2026-10' && t.obligacion !== null)).toBe(true)
+    expect(viejas).toHaveLength(2)
+    repo.archivarCliente(id, true)
+    expect(repo.tareasPendientesAnteriores(['2026-11'])).toHaveLength(0)
+  })
+})
+
+describe('asegurarFeriados', () => {
+  it('agrega los feriados de un año que no tiene ninguno', () => {
+    expect(repo.feriados().some((f) => f.fecha.startsWith('2028'))).toBe(false)
+    repo.asegurarFeriados(2028)
+    expect(repo.feriados().some((f) => f.fecha === '2028-04-14')).toBe(true)
+  })
+  it('no toca un año que ya tiene feriados (respeta lo que ella corrigió)', () => {
+    repo.borrarFeriado('2027-12-25')
+    repo.asegurarFeriados(2027)
+    expect(repo.feriados().some((f) => f.fecha === '2027-12-25')).toBe(false)
+  })
+})

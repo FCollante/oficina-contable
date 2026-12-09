@@ -20,10 +20,17 @@ async function noDisponible(): Promise<never> {
   throw new ErrorUsuaria('Esta opción no está disponible.')
 }
 
-export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
+export function crearApi(
+  repo: Repositorio,
+  extra: Partial<Api> = {},
+  hoyDe: () => string = hoyLocal
+): Api {
   const quien = (): string => repo.ajuste('nombreUsuaria') || 'Oficina'
   const periodos = (): { hoy: string; periodo: string; periodoAnual: string | null } => {
-    const hoy = hoyLocal()
+    const hoy = hoyDe()
+    const anio = Number(hoy.slice(0, 4))
+    repo.asegurarFeriados(anio)
+    repo.asegurarFeriados(anio + 1)
     return { hoy, periodo: periodoAnterior(hoy), periodoAnual: periodoAnualVigente(hoy) }
   }
 
@@ -49,7 +56,13 @@ export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
     verClave: async (id) => {
       const valor = repo.valorCifrado(id)
       if (valor === null) throw new ErrorUsuaria('Esa clave ya no existe.')
-      return descifrar(valor)
+      try {
+        return descifrar(valor)
+      } catch {
+        throw new ErrorUsuaria(
+          'Esta clave se guardó en otro computador o con otro usuario de Windows y aquí no se puede abrir. Vuelve a escribirla con el botón Cambiar.'
+        )
+      }
     },
     borrarClave: async (id) => repo.borrarClave(id),
 
@@ -72,10 +85,16 @@ export function crearApi(repo: Repositorio, extra: Partial<Api> = {}): Api {
       const { hoy, periodo, periodoAnual } = periodos()
       repo.asegurarTareas(periodo)
       if (periodoAnual) repo.asegurarTareas(periodoAnual)
-      const tareas = [
-        ...repo.tareasDe(periodo),
-        ...(periodoAnual ? repo.tareasDe(periodoAnual) : [])
-      ]
+      const actuales = periodoAnual ? [periodo, periodoAnual] : [periodo]
+      // Lo que quedó sin hacer de meses anteriores sigue apareciendo (hasta un año atrás).
+      const [a, m] = periodo.split('-').map(Number)
+      const haceUnAnio = `${a - 1}-${String(m).padStart(2, '0')}`
+      const anteriores = repo
+        .tareasPendientesAnteriores(actuales)
+        .filter((t) =>
+          t.periodo.length === 4 ? Number(t.periodo) >= a - 1 : t.periodo >= haceUnAnio
+        )
+      const tareas = [...actuales.flatMap((p) => repo.tareasDe(p)), ...anteriores]
       return armarPanel({
         clientes: repo.listarClientes(),
         tareas,

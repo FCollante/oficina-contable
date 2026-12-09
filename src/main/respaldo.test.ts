@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { listarRespaldos, respaldar, respaldarSiCorresponde, restaurar } from './respaldo'
+import {
+  listarRespaldos,
+  respaldar,
+  respaldarSiCambio,
+  respaldarSiCorresponde,
+  restaurar
+} from './respaldo'
 
 function preparar(): { base: string; carpeta: string } {
   const dir = mkdtempSync(join(tmpdir(), 'oc-resp-'))
@@ -44,5 +50,52 @@ describe('restaurar', () => {
     restaurar(copia, base, new Date(2026, 11, 9, 10, 30))
     expect(readFileSync(base, 'utf-8')).toBe('version-1')
     expect(readdirSync(carpeta)).toContain('antes-de-restaurar-2026-12-09-1030.sqlite')
+  })
+})
+
+describe('casos raros de respaldo', () => {
+  it('un respaldo con fecha futura (reloj mal puesto) no detiene los respaldos', () => {
+    const { base, carpeta } = preparar()
+    respaldar(base, carpeta, new Date(2030, 0, 1, 9, 0))
+    expect(respaldarSiCorresponde(base, carpeta, new Date(2026, 11, 9, 9, 0))).not.toBeNull()
+  })
+})
+
+describe('restaurarSeguro', () => {
+  it('si la copia falla no bloquea el guardado', async () => {
+    const { restaurarSeguro } = await import('./respaldo')
+    const { base } = preparar()
+    let bloqueada = false
+    const falsa = { ruta: base, guardar: () => {}, bloquear: () => (bloqueada = true) }
+    expect(() => restaurarSeguro(falsa, join(base, '..', 'no-existe.sqlite'), new Date())).toThrow()
+    expect(bloqueada).toBe(false)
+  })
+  it('si la copia funciona bloquea el guardado y deja el respaldo puesto', async () => {
+    const { restaurarSeguro } = await import('./respaldo')
+    const { base, carpeta } = preparar()
+    const copia = respaldar(base, carpeta, new Date(2026, 11, 9, 9, 0))
+    writeFileSync(base, 'version-2')
+    let bloqueada = false
+    restaurarSeguro(
+      { ruta: base, guardar: () => {}, bloquear: () => (bloqueada = true) },
+      copia,
+      new Date()
+    )
+    expect(bloqueada).toBe(true)
+    expect(readFileSync(base, 'utf-8')).toBe('version-1')
+  })
+})
+
+describe('respaldarSiCambio (al cerrar)', () => {
+  it('respalda si los datos cambiaron desde la última copia y no si están iguales', () => {
+    const { base, carpeta } = preparar()
+    respaldar(base, carpeta, new Date(2026, 11, 9, 9, 0))
+    expect(respaldarSiCambio(base, carpeta, new Date(2026, 11, 9, 9, 5))).toBeNull()
+    writeFileSync(base, 'version-2')
+    expect(respaldarSiCambio(base, carpeta, new Date(2026, 11, 9, 9, 6))).not.toBeNull()
+  })
+  it('sin respaldos previos, respalda', () => {
+    const { base, carpeta } = preparar()
+    expect(respaldarSiCambio(base, carpeta, new Date(2026, 11, 9, 9, 0))).not.toBeNull()
   })
 })

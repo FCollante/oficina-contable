@@ -41,3 +41,28 @@ describe('panelHoy', () => {
     expect(panel.filas[0].total).toBe(4)
   })
 })
+
+describe('verClave', () => {
+  it('si la clave no se puede descifrar (otro computador) da un mensaje claro', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const id = repo.guardarCliente({ ...clienteVacio(), nombre: 'A' })
+    const claveId = repo.guardarClave(id, 'SII', '', 'no-descifrable')
+    const api2 = crearApi(repo)
+    await expect(api2.verClave(claveId)).rejects.toThrow('otro computador')
+  })
+})
+
+describe('panelHoy con tareas de meses anteriores', () => {
+  it('trae lo vencido de meses anteriores y no lo de hace más de un año', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    repo.guardarCliente({ ...clienteVacio(), nombre: 'A' })
+    repo.asegurarTareas('2026-09')
+    repo.asegurarTareas('2025-05')
+    const api = crearApi(repo, {}, () => '2026-12-09')
+    const p = await api.panelHoy()
+    const periodos = new Set(p.filas[0].tareas.map((t) => t.periodo))
+    expect(periodos.has('2026-09')).toBe(true)
+    expect(periodos.has('2025-05')).toBe(false)
+    expect(p.filas[0].estado).toBe('atrasado')
+  })
+})

@@ -4,7 +4,7 @@ import { registrar } from './log'
 
 /** Busca versiones nuevas en GitHub al abrir. Si hay una, la baja sola y se instala al cerrar el programa. */
 export function revisarActualizaciones(): void {
-  if (!app.isPackaged) return
+  if (!app.isPackaged || process.env['OFICINA_CONTABLE_DATOS']) return
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.logger = null

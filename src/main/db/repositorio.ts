@@ -2,7 +2,7 @@ import type { SqlValue } from 'sql.js'
 import type { Base } from './conexion'
 import { limpiarRut } from '../../shared/rut'
 import { pasosAplicables } from '../../shared/obligaciones'
-import type { Feriado } from '../../shared/feriados'
+import { feriadosDelAnio, type Feriado } from '../../shared/feriados'
 import type { ClaveResumen } from '../../shared/api'
 import type {
   Cliente,
@@ -222,6 +222,13 @@ export class Repositorio {
     ])
   }
 
+  /** Si un año no tiene ningún feriado cargado, carga los calculados. Si ya tiene, no los toca. */
+  asegurarFeriados(anio: number): void {
+    const hay = this.consultar('SELECT 1 FROM feriados WHERE fecha LIKE ? LIMIT 1', [`${anio}-%`])
+    if (hay.length > 0) return
+    for (const f of feriadosDelAnio(anio)) this.guardarFeriado(f)
+  }
+
   borrarFeriado(fecha: string): void {
     this.ejecutar('DELETE FROM feriados WHERE fecha = ?', [fecha])
   }
@@ -238,10 +245,17 @@ export class Repositorio {
 
   guardarPlantilla(p: Omit<PasoPlantilla, 'id'> & { id?: number }): number {
     if (p.id) {
+      const antes = this.plantillas().find((x) => x.id === p.id)
       this.ejecutar(
         'UPDATE plantillas SET servicio = ?, orden = ?, nombre = ?, obligacion = ? WHERE id = ?',
         [p.servicio, p.orden, p.nombre, p.obligacion, p.id]
       )
+      // Las tareas se identifican por nombre: se renombran para no perder lo ya marcado.
+      if (antes && (antes.nombre !== p.nombre || antes.servicio !== p.servicio))
+        this.ejecutar(
+          'UPDATE OR IGNORE tareas SET servicio = ?, nombre = ? WHERE servicio = ? AND nombre = ?',
+          [p.servicio, p.nombre, antes.servicio, antes.nombre]
+        )
       return p.id
     }
     this.ejecutar(
@@ -295,6 +309,18 @@ export class Repositorio {
     return this.consultar(
       `SELECT * FROM tareas WHERE periodo = ? ${filtro} ORDER BY cliente_id, servicio, orden`,
       params
+    ).map(aTarea)
+  }
+
+  /** Tareas con vencimiento sin hacer de otros períodos (clientes activos), para que no se pierdan de vista. */
+  tareasPendientesAnteriores(periodosActuales: string[]): Tarea[] {
+    const marcas = periodosActuales.map(() => '?').join(', ') || "''"
+    return this.consultar(
+      `SELECT t.* FROM tareas t JOIN clientes c ON c.id = t.cliente_id
+       WHERE t.hecho_en IS NULL AND t.obligacion IS NOT NULL AND c.archivado = 0
+         AND t.periodo NOT IN (${marcas})
+       ORDER BY t.cliente_id, t.periodo, t.servicio, t.orden`,
+      periodosActuales
     ).map(aTarea)
   }
 

@@ -45,19 +45,27 @@ export function periodoAnualVigente(hoy: string): string | null {
   return mes <= 4 ? String(anio - 1) : null
 }
 
+/**
+ * Arma la pantalla Hoy. Incluye las tareas del período actual (y del anual, si corre) y además
+ * las tareas con vencimiento que quedaron sin hacer de períodos anteriores, para que no desaparezcan.
+ */
 export function armarPanel(d: DatosPanel): PanelHoy {
   const feriados = new Set(d.feriados.map((f) => f.fecha))
-  const vencimientos = new Map<CodigoObligacion, string>()
-  const nombres = new Map<CodigoObligacion, string>()
-  for (const r of d.reglas) {
-    nombres.set(r.codigo, r.nombre)
-    const periodo = r.mes === null ? d.periodo : d.periodoAnual
-    if (periodo) vencimientos.set(r.codigo, vencimientoDe(r.codigo, periodo, d.reglas, feriados))
+  const nombres = new Map<CodigoObligacion, string>(d.reglas.map((r) => [r.codigo, r.nombre]))
+  const cache = new Map<string, string>()
+  const fechaDe = (t: Tarea): string | undefined => {
+    if (!t.obligacion) return undefined
+    const clave = `${t.obligacion}|${t.periodo}`
+    if (!cache.has(clave))
+      cache.set(clave, vencimientoDe(t.obligacion, t.periodo, d.reglas, feriados))
+    return cache.get(clave)
   }
 
   const tareasPorCliente = new Map<number, Tarea[]>()
   for (const t of d.tareas) {
-    if (t.periodo !== d.periodo && t.periodo !== d.periodoAnual) continue
+    const actual = t.periodo === d.periodo || t.periodo === d.periodoAnual
+    const arrastrada = !t.hechoEn && t.obligacion !== null
+    if (!actual && !arrastrada) continue
     const lista = tareasPorCliente.get(t.clienteId) ?? []
     lista.push(t)
     tareasPorCliente.set(t.clienteId, lista)
@@ -67,10 +75,10 @@ export function armarPanel(d: DatosPanel): PanelHoy {
   for (const c of d.clientes) {
     const tareas = tareasPorCliente.get(c.id)
     if (!c || c.archivado || !tareas || tareas.length === 0) continue
-    const proximo = proximoVencimiento(tareas, vencimientos)
+    const proximo = proximoVencimiento(tareas, fechaDe)
     filas.push({
       cliente: { id: c.id, nombre: c.nombre, rut: c.rut },
-      estado: estadoCliente(tareas, vencimientos, d.hoy),
+      estado: estadoCliente(tareas, fechaDe, d.hoy),
       proximo: proximo
         ? { ...proximo, nombre: nombres.get(proximo.codigo) ?? proximo.codigo }
         : null,
@@ -93,39 +101,38 @@ export function armarPanel(d: DatosPanel): PanelHoy {
     periodoAnual: d.periodoAnual,
     filas,
     resumen: { listos: filas.filter((f) => f.estado === 'listo').length, total: filas.length },
-    titular: calcularTitular(filas, vencimientos, nombres, d.hoy)
+    titular: calcularTitular(filas, fechaDe, nombres, d.hoy)
   }
 }
 
 /** Lo más urgente: primero lo vencido sin hacer; si no hay, el próximo vencimiento con clientes pendientes. */
 function calcularTitular(
   filas: FilaPanel[],
-  vencimientos: Map<CodigoObligacion, string>,
+  fechaDe: (t: Tarea) => string | undefined,
   nombres: Map<CodigoObligacion, string>,
   hoy: string
 ): PanelHoy['titular'] {
-  const clientesPorCodigo = new Map<CodigoObligacion, Set<number>>()
+  const grupos = new Map<
+    string,
+    { codigo: CodigoObligacion; fecha: string; clientes: Set<number> }
+  >()
   for (const f of filas)
-    for (const t of f.tareas)
-      if (!t.hechoEn && t.obligacion && vencimientos.has(t.obligacion)) {
-        const set = clientesPorCodigo.get(t.obligacion) ?? new Set<number>()
-        set.add(f.cliente.id)
-        clientesPorCodigo.set(t.obligacion, set)
-      }
-  const candidatos = [...clientesPorCodigo.keys()].map((codigo) => ({
-    codigo,
-    fecha: vencimientos.get(codigo)!
-  }))
+    for (const t of f.tareas) {
+      const fecha = fechaDe(t)
+      if (t.hechoEn || !t.obligacion || !fecha) continue
+      const clave = `${t.obligacion}|${fecha}`
+      const g = grupos.get(clave) ?? { codigo: t.obligacion, fecha, clientes: new Set<number>() }
+      g.clientes.add(f.cliente.id)
+      grupos.set(clave, g)
+    }
+  const candidatos = [...grupos.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))
   if (candidatos.length === 0) return null
-  const vencidos = candidatos
-    .filter((c) => c.fecha < hoy)
-    .sort((a, b) => a.fecha.localeCompare(b.fecha))
-  const elegido = vencidos[0] ?? candidatos.sort((a, b) => a.fecha.localeCompare(b.fecha))[0]
+  const elegido = candidatos.find((c) => c.fecha < hoy) ?? candidatos[0]
   return {
     codigo: elegido.codigo,
     nombre: nombres.get(elegido.codigo) ?? elegido.codigo,
     fecha: elegido.fecha,
     diasFaltan: diasEntre(hoy, elegido.fecha),
-    clientesFaltan: clientesPorCodigo.get(elegido.codigo)!.size
+    clientesFaltan: elegido.clientes.size
   }
 }
