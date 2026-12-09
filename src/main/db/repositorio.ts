@@ -3,6 +3,7 @@ import type { Base } from './conexion'
 import { limpiarRut } from '../../shared/rut'
 import { pasosAplicables } from '../../shared/obligaciones'
 import type { Feriado } from '../../shared/feriados'
+import type { ClaveResumen } from '../../shared/api'
 import type {
   Cliente,
   ClienteNuevo,
@@ -16,11 +17,6 @@ import type {
 
 type Fila = Record<string, SqlValue>
 
-export interface ClaveResumen {
-  id: number
-  nombre: string
-  usuario: string
-}
 
 function aCliente(f: Fila): Cliente {
   return {
