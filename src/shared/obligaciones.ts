@@ -51,6 +51,8 @@ function aplicaServicio(
     case 'remuneraciones':
       return tipoPeriodo === 'mensual' && c.tieneTrabajadores
     case 'renta':
+      // El balance es solo para quien lleva contabilidad (empresas y personas con giro).
+      if (paso.obligacion === 'BALANCE' && c.tipo === 'persona_sin_giro') return false
       return tipoPeriodo === 'anual'
     default:
       return false

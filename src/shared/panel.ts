@@ -17,6 +17,8 @@ export interface PanelHoy {
   periodo: string
   periodoAnual: string | null
   filas: FilaPanel[]
+  /** Clientes no archivados (tengan o no tareas este período). */
+  clientesActivos: number
   resumen: { listos: number; total: number }
   titular: {
     codigo: CodigoObligacion
@@ -100,6 +102,7 @@ export function armarPanel(d: DatosPanel): PanelHoy {
     periodo: d.periodo,
     periodoAnual: d.periodoAnual,
     filas,
+    clientesActivos: d.clientes.filter((c) => !c.archivado).length,
     resumen: { listos: filas.filter((f) => f.estado === 'listo').length, total: filas.length },
     titular: calcularTitular(filas, fechaDe, nombres, d.hoy)
   }

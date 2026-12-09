@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavegar } from '../navegacion'
+import { guardia, useNavegar } from '../navegacion'
 import {
   NOMBRE_SERVICIO,
   NOMBRE_TIPO,
@@ -36,6 +36,16 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
   }
 
   useEffect(() => {
+    guardia.cambiosSinGuardar = cambios
+  }, [cambios])
+  useEffect(
+    () => () => {
+      guardia.cambiosSinGuardar = false
+    },
+    []
+  )
+
+  useEffect(() => {
     if (id === null) return
     window.api.obtenerCliente(id).then((c) => c && setCliente(c))
     cargarTareas(id)
@@ -64,6 +74,7 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
   const guardar = async (): Promise<void> => {
     try {
       const nuevoId = await window.api.guardarCliente(cliente)
+      guardia.cambiosSinGuardar = false
       setCambios(false)
       mostrar({ tipo: 'exito', texto: 'Cliente guardado.' })
       if (id === null) navegar({ pagina: 'ficha', id: nuevoId })
@@ -85,7 +96,11 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
   }
 
   const marcar = async (t: Tarea, hecho: boolean): Promise<void> => {
-    await window.api.marcarTarea(t.id, hecho)
+    try {
+      await window.api.marcarTarea(t.id, hecho)
+    } catch (e) {
+      mostrar({ tipo: 'error', texto: textoError(e) })
+    }
     if (id !== null) cargarTareas(id)
   }
 

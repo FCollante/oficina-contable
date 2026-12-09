@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import type { Repositorio } from './db/repositorio'
 import { METODOS_API, type Api, type Respuesta } from '../shared/api'
 import { armarPanel, periodoAnualVigente } from '../shared/panel'
-import { periodoAnterior } from '../shared/fechas'
+import { MESES, periodoAnterior } from '../shared/fechas'
 import { validarRut } from '../shared/rut'
 import { cifrar, descifrar } from './claves'
 import { registrar } from './log'
@@ -68,7 +68,17 @@ export function crearApi(
 
     reglas: async () => repo.reglas(),
     guardarRegla: async (r) => {
-      if (r.dia < 1 || r.dia > 31) throw new ErrorUsuaria('El día tiene que estar entre 1 y 31.')
+      if (!Number.isInteger(r.dia) || r.dia < 1 || r.dia > 31)
+        throw new ErrorUsuaria('El día tiene que estar entre 1 y 31.')
+      if (r.mes !== null) {
+        if (!Number.isInteger(r.mes) || r.mes < 1 || r.mes > 12)
+          throw new ErrorUsuaria('El mes tiene que estar entre 1 y 12.')
+        const diasDelMes = new Date(Date.UTC(2024, r.mes, 0)).getUTCDate()
+        if (r.dia > diasDelMes)
+          throw new ErrorUsuaria(
+            `El ${r.dia} de ${MESES[r.mes - 1]} no existe: ${MESES[r.mes - 1]} tiene ${diasDelMes} días.`
+          )
+      }
       repo.guardarRegla(r)
     },
     feriados: async () => repo.feriados(),

@@ -124,6 +124,9 @@ export interface ResultadoImportacion {
  * `rutsExistentes` son los RUT ya registrados, limpios (sin puntos ni guion).
  * Los números de fila son los de Excel: la primera fila de datos es la 2.
  */
+/** Nombre de la fila de ejemplo que trae la plantilla de Excel. */
+export const NOMBRE_EJEMPLO_PLANTILLA = 'Ferretería Ejemplo SpA'
+
 export function convertirFilas(
   filas: unknown[][],
   mapeo: Mapeo,
@@ -140,6 +143,13 @@ export function convertirFilas(
     const numeroFila = i + 2
     if (fila.every((v) => texto(v) === '')) return
     const nombre = texto(valor(fila, 'nombre'))
+    if (nombre === NOMBRE_EJEMPLO_PLANTILLA) {
+      resultado.errores.push({
+        fila: numeroFila,
+        motivo: 'Es la fila de ejemplo de la plantilla; no se importó'
+      })
+      return
+    }
     if (!nombre) {
       resultado.errores.push({ fila: numeroFila, motivo: 'Falta el nombre' })
       return

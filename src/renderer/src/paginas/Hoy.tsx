@@ -25,12 +25,16 @@ function saludo(): string {
 
 function Titular({ panel }: { panel: PanelHoy }): React.JSX.Element {
   const t = panel.titular
-  if (!t)
+  if (!t) {
+    const faltan = panel.resumen.total - panel.resumen.listos
     return (
       <div className="aviso exito" style={{ fontSize: 24 }}>
-        ¡Todo al día! No quedan tareas pendientes de {nombrePeriodo(panel.periodo)}.
+        {faltan === 0
+          ? `¡Todo al día! No quedan tareas pendientes de ${nombrePeriodo(panel.periodo)}.`
+          : `No hay vencimientos pendientes. ${faltan === 1 ? 'Queda 1 cliente' : `Quedan ${faltan} clientes`} con pasos por marcar.`}
       </div>
     )
+  }
   const que = NOMBRE_CORTO[t.codigo]
   const clientes = `${t.clientesFaltan} ${t.clientesFaltan === 1 ? 'cliente' : 'clientes'}`
   let texto: string
@@ -70,10 +74,21 @@ export function Hoy(): React.JSX.Element {
   useEffect(() => {
     cargar()
     window.api.ajustes().then((a) => setNombre(a.nombreUsuaria))
+    // Si el programa queda abierto de un día para otro, la fecha y el mes se actualizan solos.
+    const reloj = setInterval(cargar, 10 * 60 * 1000)
+    window.addEventListener('focus', cargar)
+    return () => {
+      clearInterval(reloj)
+      window.removeEventListener('focus', cargar)
+    }
   }, [])
 
   const marcar = async (t: Tarea, hecho: boolean): Promise<void> => {
-    await window.api.marcarTarea(t.id, hecho)
+    try {
+      await window.api.marcarTarea(t.id, hecho)
+    } catch (e) {
+      mostrar({ tipo: 'error', texto: textoError(e) })
+    }
     cargar()
   }
 
@@ -115,7 +130,13 @@ export function Hoy(): React.JSX.Element {
       </p>
       <Mensaje />
 
-      {panel.resumen.total === 0 ? (
+      {panel.resumen.total === 0 && panel.clientesActivos > 0 ? (
+        <div className="aviso exito" style={{ fontSize: 22, marginTop: 20 }}>
+          Este mes no hay tareas para tus {panel.clientesActivos} clientes. Las tareas aparecen
+          según los servicios de cada uno (por ejemplo, la Operación Renta sale entre enero y
+          abril).
+        </div>
+      ) : panel.resumen.total === 0 ? (
         <div className="tarjeta" style={{ marginTop: 20 }}>
           <h2 style={{ marginTop: 0 }}>Bienvenida a Oficina Contable</h2>
           <p>

@@ -115,3 +115,12 @@ describe('mezclarCartera', () => {
     expect(r.nuevos.map((c) => c.nombre)).toEqual(['Otro'])
   })
 })
+
+describe('fila de ejemplo de la plantilla', () => {
+  it('no se importa y se informa', () => {
+    const m = sugerirMapeo(['Nombre', 'RUT'])
+    const r = convertirFilas([['Ferretería Ejemplo SpA', '76.086.428-5']], m, new Set())
+    expect(r.validos).toHaveLength(0)
+    expect(r.errores[0].motivo).toContain('ejemplo')
+  })
+})

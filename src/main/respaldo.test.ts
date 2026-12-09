@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import {
@@ -97,5 +97,33 @@ describe('respaldarSiCambio (al cerrar)', () => {
   it('sin respaldos previos, respalda', () => {
     const { base, carpeta } = preparar()
     expect(respaldarSiCambio(base, carpeta, new Date(2026, 11, 9, 9, 0))).not.toBeNull()
+  })
+})
+
+describe('copias antes de restaurar', () => {
+  it('aparecen en la lista marcadas y la rotación no las borra', () => {
+    const { base, carpeta } = preparar()
+    mkdirSync(carpeta, { recursive: true })
+    writeFileSync(join(carpeta, 'antes-de-restaurar-2026-12-01-0800.sqlite'), 'x')
+    for (let h = 0; h < 3; h++) respaldar(base, carpeta, new Date(2026, 11, 9, 9 + h, 0), 2)
+    const lista = listarRespaldos(carpeta)
+    expect(lista.filter((r) => r.antesDeRestaurar)).toHaveLength(1)
+    expect(lista.filter((r) => !r.antesDeRestaurar)).toHaveLength(2)
+  })
+  it('respaldarSiCorresponde ignora las copias antes de restaurar', () => {
+    const { base, carpeta } = preparar()
+    mkdirSync(carpeta, { recursive: true })
+    writeFileSync(join(carpeta, 'antes-de-restaurar-2026-12-09-0900.sqlite'), 'x')
+    expect(respaldarSiCorresponde(base, carpeta, new Date(2026, 11, 9, 9, 30))).not.toBeNull()
+  })
+})
+
+describe('rotación que falla', () => {
+  it('si no puede borrar una copia vieja igual devuelve el respaldo nuevo', () => {
+    const { base, carpeta } = preparar()
+    // Una carpeta con nombre de respaldo no se puede borrar con unlink: simula un archivo bloqueado.
+    mkdirSync(join(carpeta, 'respaldo-2026-12-01-0900.sqlite'), { recursive: true })
+    expect(() => respaldar(base, carpeta, new Date(2026, 11, 9, 9, 0), 1)).not.toThrow()
+    expect(listarRespaldos(carpeta)[0].fecha).toBe('2026-12-09 09:00')
   })
 })

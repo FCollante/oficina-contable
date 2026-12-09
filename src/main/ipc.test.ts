@@ -66,3 +66,16 @@ describe('panelHoy con tareas de meses anteriores', () => {
     expect(p.filas[0].estado).toBe('atrasado')
   })
 })
+
+describe('guardarRegla valida mes y día', () => {
+  it('rechaza mes 13 y 31 de abril', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const api = crearApi(repo)
+    await expect(
+      api.guardarRegla({ codigo: 'F22', nombre: 'F22', dia: 30, mes: 13 })
+    ).rejects.toThrow('mes')
+    await expect(
+      api.guardarRegla({ codigo: 'F22', nombre: 'F22', dia: 31, mes: 4 })
+    ).rejects.toThrow('abril')
+  })
+})

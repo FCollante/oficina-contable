@@ -46,11 +46,19 @@ export function SeccionClaves({
 
   const copiar = async (c: ClaveResumen): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(await window.api.verClave(c.id))
+      const valor = await window.api.verClave(c.id)
+      await navigator.clipboard.writeText(valor)
       mostrar({
         tipo: 'exito',
-        texto: `Clave de ${c.nombre} copiada. Ahora puedes pegarla con Ctrl+V.`
+        texto: `Clave de ${c.nombre} copiada. Pégala con Ctrl+V; por seguridad se borra del portapapeles en 1 minuto.`
       })
+      // Se borra del portapapeles después de un minuto (solo si sigue ahí lo mismo).
+      setTimeout(() => {
+        navigator.clipboard
+          .readText()
+          .then((t) => (t === valor ? navigator.clipboard.writeText('') : undefined))
+          .catch(() => undefined)
+      }, 60_000)
     } catch (e) {
       mostrar({ tipo: 'error', texto: textoError(e) })
     }

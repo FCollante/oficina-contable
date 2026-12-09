@@ -20,6 +20,7 @@ export function validarRut(rut: string): boolean {
   const limpio = limpiarRut(rut)
   if (!/^\d{1,9}[0-9K]$/.test(limpio) || limpio.length < 2) return false
   const cuerpo = limpio.slice(0, -1)
+  if (Number(cuerpo) === 0) return false
   return digitoVerificador(cuerpo) === limpio.slice(-1)
 }
 

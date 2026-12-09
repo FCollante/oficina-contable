@@ -64,7 +64,9 @@ export interface Api {
   exportarCartera(): Promise<boolean>
   importarCartera(): Promise<{ nuevos: number; actualizados: number } | null>
 
-  listarRespaldos(): Promise<{ nombre: string; ruta: string; fecha: string }[]>
+  listarRespaldos(): Promise<
+    { nombre: string; ruta: string; fecha: string; antesDeRestaurar: boolean }[]
+  >
   respaldarAhora(): Promise<string>
   /** Reemplaza los datos por el respaldo y reinicia el programa. */
   restaurarRespaldo(ruta: string): Promise<void>

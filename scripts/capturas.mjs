@@ -13,7 +13,8 @@ const app = await electron.launch({
   env: { ...process.env, OFICINA_CONTABLE_DATOS: datos }
 })
 const w = await app.firstWindow()
-await w.setViewportSize({ width: 1366, height: 800 }).catch(() => {})
+const [ancho, alto] = (process.env.TAMANO ?? '1366x800').split('x').map(Number)
+await w.setViewportSize({ width: ancho, height: alto }).catch(() => {})
 await w.waitForTimeout(1200)
 const foto = async (nombre) => w.screenshot({ path: join(salida, `${nombre}.png`) })
 
@@ -96,6 +97,21 @@ const pasos = {
     await w.click('.menu button:has-text("Ajustes")')
     await w.waitForTimeout(500)
     await foto('06-ajustes')
+    await w.click('text=Respaldar ahora')
+    await w.waitForTimeout(400)
+    await w.mouse.wheel(0, 600)
+    await foto('06b-ajustes-respaldos')
+  },
+  async singuardar() {
+    await w.click('.menu button:has-text("Clientes")')
+    await w.waitForTimeout(300)
+    await w.click('td button:text-is("Ver") >> nth=0')
+    await w.waitForTimeout(400)
+    await w.fill('input >> nth=0', 'Nombre cambiado')
+    await w.click('.menu button:has-text("Hoy")')
+    await w.waitForTimeout(300)
+    await foto('07-cambios-sin-guardar')
+    await w.click('text=Cancelar')
   }
 }
 

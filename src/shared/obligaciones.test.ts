@@ -145,3 +145,12 @@ describe('proximoVencimiento', () => {
     expect(proximoVencimiento([], venc)).toBeNull()
   })
 })
+
+describe('balance solo para quien lleva contabilidad', () => {
+  it('persona sin giro con renta no tiene paso de balance', () => {
+    const c = cliente({ tipo: 'persona_sin_giro', servicios: ['renta'] })
+    const pasos = pasosAplicables(c, plantillas, 'anual')
+    expect(pasos.some((p) => p.obligacion === 'BALANCE')).toBe(false)
+    expect(pasos.length).toBeGreaterThan(0)
+  })
+})

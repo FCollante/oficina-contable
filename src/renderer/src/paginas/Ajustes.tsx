@@ -23,7 +23,7 @@ const MESES = [
   'diciembre'
 ]
 
-type Respaldo = { nombre: string; ruta: string; fecha: string }
+type Respaldo = { nombre: string; ruta: string; fecha: string; antesDeRestaurar: boolean }
 
 export function Ajustes(): React.JSX.Element {
   const [nombre, setNombre] = useState('')
@@ -35,6 +35,8 @@ export function Ajustes(): React.JSX.Element {
   const [nuevoFeriado, setNuevoFeriado] = useState<Feriado>({ fecha: '', nombre: '' })
   const [aRestaurar, setARestaurar] = useState<Respaldo | null>(null)
   const [aBorrarPaso, setABorrarPaso] = useState<PasoPlantilla | null>(null)
+  // Cambia cada vez que se recargan los datos: los campos vuelven a mostrar lo guardado.
+  const [version, setVersion] = useState(0)
   const [, mostrar, Mensaje] = useMensaje()
 
   const cargar = async (): Promise<void> => {
@@ -45,6 +47,7 @@ export function Ajustes(): React.JSX.Element {
     setReglas(await window.api.reglas())
     setPlantillas(await window.api.plantillas())
     setFeriados(await window.api.feriados())
+    setVersion((v) => v + 1)
   }
   useEffect(() => {
     cargar()
@@ -79,8 +82,8 @@ export function Ajustes(): React.JSX.Element {
     )
   }
 
-  const hoy = new Date().toISOString().slice(0, 10)
-  const feriadosProximos = feriados.filter((f) => f.fecha >= hoy.slice(0, 4))
+  const anioActual = String(new Date().getFullYear())
+  const feriadosProximos = feriados.filter((f) => f.fecha >= anioActual)
 
   return (
     <div style={{ maxWidth: 980 }}>
@@ -111,8 +114,8 @@ export function Ajustes(): React.JSX.Element {
       <div className="tarjeta">
         <h2 style={{ marginTop: 0 }}>Respaldos</h2>
         <p>
-          El programa guarda una copia de todos tus datos una vez al día. Se guardan las últimas 30
-          copias en:
+          El programa guarda una copia de todos tus datos una vez al día, y otra al cerrarlo si
+          hiciste cambios. Se guardan las últimas 60 copias en:
         </p>
         <p>
           <b>{carpeta}</b>
@@ -145,7 +148,16 @@ export function Ajustes(): React.JSX.Element {
               <tbody>
                 {respaldos.slice(0, 8).map((r) => (
                   <tr key={r.ruta}>
-                    <td>{r.fecha}</td>
+                    <td>
+                      {r.fecha.split(' ')[0].split('-').reverse().join('-')} a las{' '}
+                      {r.fecha.split(' ')[1]}
+                      {r.antesDeRestaurar && (
+                        <span className="ayuda">
+                          {' '}
+                          (tus datos justo antes de volver a otra copia)
+                        </span>
+                      )}
+                    </td>
                     <td style={{ textAlign: 'right' }}>
                       <button className="btn secundario chico" onClick={() => setARestaurar(r)}>
                         Volver a esta copia
@@ -182,6 +194,7 @@ export function Ajustes(): React.JSX.Element {
                     type="number"
                     min={1}
                     max={31}
+                    key={`${r.codigo}-${version}`}
                     defaultValue={r.dia}
                     style={{ width: 90 }}
                     onBlur={(e) => {

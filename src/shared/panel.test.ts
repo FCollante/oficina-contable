@@ -147,3 +147,19 @@ describe('tareas atrasadas de meses anteriores', () => {
     expect(p.titular?.fecha).toBe('2026-11-13')
   })
 })
+
+describe('clientesActivos', () => {
+  it('cuenta clientes activos aunque no tengan tareas este período', () => {
+    const p = armarPanel({
+      clientes: [cliente(1, 'A'), cliente(2, 'B')],
+      tareas: [],
+      reglas,
+      feriados,
+      hoy: '2026-06-09',
+      periodo: '2026-05',
+      periodoAnual: null
+    })
+    expect(p.resumen.total).toBe(0)
+    expect(p.clientesActivos).toBe(2)
+  })
+})

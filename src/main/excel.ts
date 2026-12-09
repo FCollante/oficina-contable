@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import ExcelJS from 'exceljs'
 import { readFile, writeFile } from 'fs/promises'
-import { CAMPOS, NOMBRE_CAMPO } from '../shared/importar'
+import { CAMPOS, NOMBRE_CAMPO, NOMBRE_EJEMPLO_PLANTILLA } from '../shared/importar'
 import { clienteVacio, type ClienteNuevo } from '../shared/tipos'
 import { ErrorUsuaria } from './errores'
 
@@ -46,7 +46,7 @@ export async function generarPlantilla(ruta: string): Promise<void> {
   const hoja = libro.addWorksheet('Clientes')
   hoja.addRow(CAMPOS.map((c) => NOMBRE_CAMPO[c]))
   hoja.addRow([
-    'Ferretería Ejemplo SpA',
+    NOMBRE_EJEMPLO_PLANTILLA,
     '76.086.428-5',
     'Empresa',
     'Pro Pyme General (14 D N°3)',
@@ -56,7 +56,7 @@ export async function generarPlantilla(ruta: string): Promise<void> {
     'Juan Pérez',
     85000,
     3,
-    'Borra esta fila de ejemplo'
+    'Fila de ejemplo: puedes dejarla, no se importa'
   ])
   hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
   hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } }
