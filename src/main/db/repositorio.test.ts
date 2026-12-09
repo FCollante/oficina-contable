@@ -77,7 +77,7 @@ describe('tareas', () => {
     repo.asegurarTareas('2026-11')
     expect(repo.tareasDe('2026-11', id)).toHaveLength(7)
     const hecha = repo.tareasDe('2026-11', id).find((t) => t.servicio === 'remuneraciones')!
-    repo.marcarTarea(hecha.id, true, 'Mamá')
+    repo.marcarTarea(hecha.id, true, 'Ana')
     repo.guardarCliente({ ...repo.obtenerCliente(id)!, servicios: ['contabilidad'] })
     repo.asegurarTareas('2026-11')
     const quedan = repo.tareasDe('2026-11', id)
@@ -87,11 +87,11 @@ describe('tareas', () => {
     repo.guardarCliente(nuevo({}))
     repo.asegurarTareas('2026-11')
     const t = repo.tareasDe('2026-11')[0]
-    repo.marcarTarea(t.id, true, 'Mamá')
+    repo.marcarTarea(t.id, true, 'Ana')
     const marcada = repo.tareasDe('2026-11')[0]
     expect(marcada.hechoEn).not.toBeNull()
-    expect(marcada.hechoPor).toBe('Mamá')
-    repo.marcarTarea(t.id, false, 'Mamá')
+    expect(marcada.hechoPor).toBe('Ana')
+    repo.marcarTarea(t.id, false, 'Ana')
     expect(repo.tareasDe('2026-11')[0].hechoEn).toBeNull()
   })
   it('tareas anuales con período de año', () => {
@@ -112,8 +112,8 @@ describe('claves y ajustes', () => {
   })
   it('guarda y lee ajustes', () => {
     expect(repo.ajuste('nombre')).toBeNull()
-    repo.guardarAjuste('nombre', 'Mamá')
-    expect(repo.ajuste('nombre')).toBe('Mamá')
+    repo.guardarAjuste('nombre', 'Ana')
+    expect(repo.ajuste('nombre')).toBe('Ana')
   })
 })
 

@@ -87,7 +87,7 @@ if (!app.requestSingleInstanceLock()) {
       registrar('error', 'No se pudo iniciar', e)
       dialog.showErrorBox(
         'Oficina Contable',
-        'El programa no pudo abrir sus datos. Avísale a Fabri.\n\n' +
+        'El programa no pudo abrir sus datos. Avísale a quien te instaló el programa.\n\n' +
           (e instanceof Error ? e.message : String(e))
       )
       app.quit()
