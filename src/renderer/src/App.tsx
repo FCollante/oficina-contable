@@ -1,0 +1,48 @@
+import { useState } from 'react'
+import { Navegacion, NavContext } from './navegacion'
+
+const SECCIONES: { pagina: 'hoy' | 'clientes' | 'ajustes'; texto: string }[] = [
+  { pagina: 'hoy', texto: 'Hoy' },
+  { pagina: 'clientes', texto: 'Clientes' },
+  { pagina: 'ajustes', texto: 'Ajustes' }
+]
+
+function Pagina({ nav }: { nav: Navegacion }): React.JSX.Element {
+  switch (nav.pagina) {
+    default:
+      return <h1>{nav.pagina}</h1>
+  }
+}
+
+function App(): React.JSX.Element {
+  const [nav, setNav] = useState<Navegacion>({ pagina: 'hoy' })
+  const seccionActiva = nav.pagina === 'ficha' || nav.pagina === 'importar' ? 'clientes' : nav.pagina
+
+  return (
+    <NavContext.Provider value={setNav}>
+      <div className="app">
+        <nav className="menu">
+          <div className="marca">
+            Oficina Contable
+            <small>Clientes y vencimientos</small>
+          </div>
+          {SECCIONES.map((s) => (
+            <button
+              key={s.pagina}
+              className={seccionActiva === s.pagina ? 'activo' : ''}
+              onClick={() => setNav({ pagina: s.pagina })}
+            >
+              {s.texto}
+            </button>
+          ))}
+          <div className="pie">Versión {__VERSION__}</div>
+        </nav>
+        <main className="contenido">
+          <Pagina nav={nav} />
+        </main>
+      </div>
+    </NavContext.Provider>
+  )
+}
+
+export default App
