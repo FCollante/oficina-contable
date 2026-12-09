@@ -84,6 +84,10 @@ const pasos = {
     await w.click('.menu button:has-text("Hoy")')
     await w.waitForTimeout(500)
     await foto('05-hoy')
+    const botones = await w.$$('text=Ver pasos')
+    if (botones[0]) await botones[0].click()
+    await w.waitForTimeout(300)
+    await foto('05b-hoy-abierto')
   },
   async ajustes() {
     await w.click('.menu button:has-text("Ajustes")')

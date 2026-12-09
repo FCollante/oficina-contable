@@ -4,6 +4,7 @@ import { Clientes } from './paginas/Clientes'
 import { FichaCliente } from './paginas/FichaCliente'
 import { Importar } from './paginas/Importar'
 import { Ajustes } from './paginas/Ajustes'
+import { Hoy } from './paginas/Hoy'
 
 const SECCIONES: { pagina: 'hoy' | 'clientes' | 'ajustes'; texto: string }[] = [
   { pagina: 'hoy', texto: 'Hoy' },
@@ -22,7 +23,7 @@ function Pagina({ nav }: { nav: Navegacion }): React.JSX.Element {
     case 'importar':
       return <Importar />
     default:
-      return <h1>{nav.pagina}</h1>
+      return <Hoy />
   }
 }
 
