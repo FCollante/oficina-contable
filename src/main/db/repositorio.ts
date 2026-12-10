@@ -3,7 +3,7 @@ import type { Base } from './conexion'
 import { limpiarRut } from '../../shared/rut'
 import { pasosAplicables } from '../../shared/obligaciones'
 import { feriadosDelAnio, type Feriado } from '../../shared/feriados'
-import type { ClaveResumen } from '../../shared/api'
+import type { ClaveResumen, MesHistorial } from '../../shared/api'
 import type {
   Cliente,
   ClienteNuevo,
@@ -373,6 +373,46 @@ export class Repositorio {
       'UPDATE cobros SET pagado_en = ? WHERE cliente_id = ? AND periodo < ? AND pagado_en IS NULL',
       [pagadoEn, clienteId, antesDe]
     )
+  }
+
+  /** Pasos hechos y cobro de cada período de un cliente, del más nuevo al más antiguo. */
+  historialCliente(clienteId: number): MesHistorial[] {
+    const meses = new Map<string, MesHistorial>()
+    const mes = (periodo: string): MesHistorial => {
+      let m = meses.get(periodo)
+      if (!m) meses.set(periodo, (m = { periodo, hechos: 0, total: 0, cobro: null }))
+      return m
+    }
+    for (const f of this.consultar(
+      `SELECT periodo, COUNT(*) AS total, SUM(hecho_en IS NOT NULL) AS hechos
+       FROM tareas WHERE cliente_id = ? GROUP BY periodo`,
+      [clienteId]
+    )) {
+      const m = mes(String(f.periodo))
+      m.total = Number(f.total)
+      m.hechos = Number(f.hechos)
+    }
+    for (const f of this.consultar(
+      'SELECT periodo, monto, pagado_en FROM cobros WHERE cliente_id = ?',
+      [clienteId]
+    ))
+      mes(String(f.periodo)).cobro = {
+        monto: Number(f.monto),
+        pagadoEn: f.pagado_en === null ? null : String(f.pagado_en)
+      }
+    return [...meses.values()].sort((a, b) => (a.periodo < b.periodo ? 1 : -1))
+  }
+
+  /** Multiplica los honorarios de los clientes activos y redondea a la centena. */
+  reajustarHonorarios(factor: number): number {
+    const antes = this.consultar(
+      'SELECT COUNT(*) AS n FROM clientes WHERE archivado = 0 AND honorario > 0'
+    )[0]
+    this.ejecutar(
+      'UPDATE clientes SET honorario = ROUND(honorario * ? / 100.0) * 100 WHERE archivado = 0 AND honorario > 0',
+      [factor]
+    )
+    return Number(antes.n)
   }
 
   // ---------- Recordatorios ----------

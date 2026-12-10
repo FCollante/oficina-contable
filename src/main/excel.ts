@@ -68,7 +68,11 @@ const FIRMA = 'oficina-contable-cartera'
 
 /** Archivo para pasar clientes a otra copia del programa. No incluye claves. */
 export async function escribirCartera(ruta: string, clientes: ClienteNuevo[]): Promise<void> {
-  const limpios = clientes.map(({ id: _id, ...resto }) => resto)
+  const limpios = clientes.map((c) => {
+    const resto = { ...c }
+    delete resto.id
+    return resto
+  })
   await writeFile(
     ruta,
     JSON.stringify({ formato: FIRMA, version: 1, clientes: limpios }, null, 2),
@@ -171,6 +175,53 @@ export async function escribirEstadoMes(
   hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
   hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF12403C' } }
   ;[34, 16, 14, 14, 40, 70].forEach((ancho, i) => (hoja.getColumn(i + 1).width = ancho))
+  hoja.views = [{ state: 'frozen', ySplit: 1 }]
+  await libro.xlsx.writeFile(ruta)
+}
+
+export interface FilaCobranza {
+  nombre: string
+  rut: string
+  monto: number
+  pagadoEn: string | null
+  deudaAnterior: number
+}
+
+/** Excel con la cobranza de un mes: quién pagó, quién debe y cuánto. */
+export async function escribirCobranza(
+  ruta: string,
+  periodo: string,
+  filas: FilaCobranza[]
+): Promise<void> {
+  const libro = new ExcelJS.Workbook()
+  const hoja = libro.addWorksheet(`Cobranza ${periodo}`.slice(0, 31))
+  hoja.addRow(['Cliente', 'RUT', 'Honorario', 'Estado', 'Deuda anterior', 'Total que debe'])
+  const debe = (f: FilaCobranza): number => (f.pagadoEn ? 0 : f.monto) + f.deudaAnterior
+  for (const f of filas)
+    hoja.addRow([
+      f.nombre,
+      f.rut,
+      f.monto,
+      f.pagadoEn ? `Pagado el ${f.pagadoEn.split('-').reverse().join('-')}` : 'Sin pagar',
+      f.deudaAnterior,
+      debe(f)
+    ])
+  hoja.addRow([])
+  const suma = (valor: (f: FilaCobranza) => number): number =>
+    filas.reduce((total, f) => total + valor(f), 0)
+  const total = hoja.addRow([
+    'Total',
+    '',
+    suma((f) => f.monto),
+    '',
+    suma((f) => f.deudaAnterior),
+    suma(debe)
+  ])
+  total.font = { bold: true }
+  hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF12403C' } }
+  ;[36, 16, 16, 24, 18, 18].forEach((ancho, i) => (hoja.getColumn(i + 1).width = ancho))
+  for (const columna of [3, 5, 6]) hoja.getColumn(columna).numFmt = '"$"#,##0'
   hoja.views = [{ state: 'frozen', ySplit: 1 }]
   await libro.xlsx.writeFile(ruta)
 }

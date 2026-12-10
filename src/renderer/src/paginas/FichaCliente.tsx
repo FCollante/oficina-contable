@@ -14,6 +14,7 @@ import { formatearRut, validarRut } from '../../../shared/rut'
 import { Confirmar, textoError, useMensaje } from '../componentes/comunes'
 import { ListaTareas } from '../componentes/ListaTareas'
 import { SeccionClaves } from '../componentes/SeccionClaves'
+import { HistorialCliente } from '../componentes/HistorialCliente'
 
 const REGIMENES = [
   'Pro Pyme General (14 D N°3)',
@@ -27,6 +28,7 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
   const navegar = useNavegar()
   const [cliente, setCliente] = useState<ClienteNuevo>(clienteVacio())
   const [cambios, setCambios] = useState(false)
+  const [versionHistorial, setVersionHistorial] = useState(0)
   const [errorRut, setErrorRut] = useState('')
   const [tareas, setTareas] = useState<Tarea[]>([])
   const [confirmarArchivo, setConfirmarArchivo] = useState(false)
@@ -103,6 +105,7 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
       mostrar({ tipo: 'error', texto: textoError(e) })
     }
     if (id !== null) cargarTareas(id)
+    setVersionHistorial((v) => v + 1)
   }
 
   const botonGuardar = (
@@ -299,6 +302,7 @@ export function FichaCliente({ id }: { id: number | null }): React.JSX.Element {
 
             {id !== null && <EscribirCliente cliente={cliente} />}
             {id !== null && <SeccionClaves clienteId={id} rutCliente={cliente.rut} />}
+            {id !== null && <HistorialCliente clienteId={id} version={versionHistorial} />}
 
             {id !== null && (
               <div className="tarjeta">

@@ -143,6 +143,18 @@ export function crearApi(
     elegirCarpetaRespaldo: noDisponible,
     abrirCarpetaRespaldos: noDisponible,
     exportarEstadoMes: noDisponible,
+    exportarCobranza: noDisponible,
+    abrirCarpetaCliente: noDisponible,
+    estadoBloqueo: async () => ({ activo: false, bloqueado: false }),
+    desbloquear: async () => true,
+    definirBloqueo: noDisponible,
+    bloquearAhora: async () => undefined,
+    historialCliente: async (clienteId) => repo.historialCliente(clienteId),
+    reajustarHonorarios: async (porcentaje) => {
+      if (!Number.isFinite(porcentaje) || porcentaje === 0 || porcentaje < -50 || porcentaje > 100)
+        throw new ErrorUsuaria('Escribe un porcentaje entre -50 y 100, distinto de cero.')
+      return repo.reajustarHonorarios(1 + porcentaje / 100)
+    },
     indicadores: async () => null,
     ventanaMinimizar: async () => undefined,
     ventanaAgrandar: async () => false,
@@ -177,10 +189,15 @@ export function crearApi(
   return api
 }
 
-export function registrarIpc(api: Api, alCambiar: () => void): void {
+export function registrarIpc(
+  api: Api,
+  alCambiar: () => void,
+  permite: (metodo: keyof Api) => boolean = () => true
+): void {
   for (const metodo of METODOS_API) {
     ipcMain.handle(metodo, async (_evento, ...args: unknown[]): Promise<Respuesta<unknown>> => {
       try {
+        if (!permite(metodo)) return { ok: false, error: 'El programa está bloqueado.' }
         const fn = api[metodo] as (...a: unknown[]) => Promise<unknown>
         const valor = await fn(...args)
         alCambiar()

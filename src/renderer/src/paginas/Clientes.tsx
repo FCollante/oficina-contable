@@ -27,6 +27,7 @@ export function Clientes(): React.JSX.Element {
       .then(setClientes)
       .catch((e) => mostrar({ tipo: 'error', texto: textoError(e) }))
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- se carga al entrar; la función se crea de nuevo en cada render
   useEffect(cargar, [])
 
   const visibles = clientes.filter((c) => c.archivado === verArchivados && coincide(c, busqueda))

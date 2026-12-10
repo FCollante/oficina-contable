@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, dialog } from 'electron'
+import { app, shell, BrowserWindow, dialog, Notification } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -7,7 +7,9 @@ import { Repositorio } from './db/repositorio'
 import { crearApi, hoyLocal, registrarIpc } from './ipc'
 import { bajarIndicadores } from './indicadores'
 import type { Indicadores } from '../shared/api'
-import { crearApiArchivos, crearExportarEstado } from './archivos'
+import { crearApiArchivos, crearExportarCobranza, crearExportarEstado } from './archivos'
+import { crearBloqueo } from './bloqueo'
+import { avisoDelDia } from '../shared/avisos'
 import {
   crearApiRespaldos,
   iniciarRespaldoAutomatico,
@@ -90,6 +92,42 @@ async function iniciar(): Promise<void> {
   }
   api.ventanaCerrar = async () => laVentana()?.close()
   api.exportarEstadoMes = crearExportarEstado(() => api.panelHoy())
+  api.exportarCobranza = crearExportarCobranza((periodo) => api.cobranza(periodo))
+
+  // Clave para abrir el programa. Quien lo instaló puede quitarla abriéndolo con --quitar-clave.
+  if (process.argv.includes('--quitar-clave')) repo.guardarAjuste('bloqueo', '')
+  const bloqueo = crearBloqueo(repo)
+  api.estadoBloqueo = async () => bloqueo.estado()
+  api.desbloquear = async (clave) => {
+    if (bloqueo.desbloquear(clave)) return true
+    // Pausa corta para que no se pueda probar claves a toda velocidad.
+    await new Promise((listo) => setTimeout(listo, 700))
+    return false
+  }
+  api.definirBloqueo = async (actual, nueva) => bloqueo.definir(actual, nueva)
+  api.bloquearAhora = async () => bloqueo.bloquear()
+
+  // Aviso de Windows una vez al día con lo que vence pronto y los recordatorios de hoy.
+  const avisar = async (): Promise<void> => {
+    try {
+      const hoy = hoyLocal()
+      if (repo.ajuste('avisoDia') === hoy || !Notification.isSupported()) return
+      const panel = await api.panelHoy()
+      const aviso = avisoDelDia(panel.vencimientos, repo.recordatorios(), hoy)
+      repo.guardarAjuste('avisoDia', hoy)
+      base.guardar()
+      if (!aviso) return
+      const n = new Notification({ title: aviso.titulo, body: aviso.cuerpo, icon })
+      n.on('click', () => {
+        const v = laVentana()
+        if (v?.isMinimized()) v.restore()
+        v?.focus()
+      })
+      n.show()
+    } catch (e) {
+      registrar('error', 'No se pudo mostrar el aviso del día', e)
+    }
+  }
   // Indicadores del día: se bajan una vez al día y quedan guardados por si no hay internet.
   api.indicadores = async () => {
     const hoy = hoyLocal()
@@ -103,12 +141,17 @@ async function iniciar(): Promise<void> {
   }
   const ajustes = api.ajustes
   api.ajustes = async () => ({ ...(await ajustes()), carpetaRespaldo: carpetaRespaldos(repo) })
-  registrarIpc(api, () => base.guardar())
+  registrarIpc(api, () => base.guardar(), bloqueo.permite)
 
   crearVentana()
   if (base.recuperacion) avisarRecuperacion(base.recuperacion.desde)
   iniciarRespaldoAutomatico(repo, base)
   revisarActualizaciones()
+  if (!process.env['OFICINA_CONTABLE_DATOS']) {
+    setTimeout(avisar, 8000)
+    // Si el programa queda abierto varios días, vuelve a avisar cada mañana.
+    setInterval(avisar, 60 * 60 * 1000)
+  }
 }
 
 // Para pruebas: permite usar otra carpeta de datos sin tocar la real.

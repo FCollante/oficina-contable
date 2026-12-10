@@ -5,12 +5,14 @@ import {
   Confirmar,
   IconoAjustes,
   IconoBuscar,
+  IconoCandado,
   IconoCalendario,
   IconoClientes,
   IconoCobranza,
   IconoHerramientas,
   IconoHoy
 } from './componentes/comunes'
+import { PantallaBloqueo } from './componentes/Bloqueo'
 import { Cobranza } from './paginas/Cobranza'
 import { Calendario } from './paginas/Calendario'
 import { Herramientas } from './paginas/Herramientas'
@@ -33,14 +35,20 @@ const SECCIONES: { pagina: Seccion; texto: string; icono: React.JSX.Element }[] 
   { pagina: 'ajustes', texto: 'Ajustes', icono: <IconoAjustes /> }
 ]
 
-function Pagina({ nav }: { nav: Navegacion }): React.JSX.Element {
+function Pagina({
+  nav,
+  alCambiarBloqueo
+}: {
+  nav: Navegacion
+  alCambiarBloqueo: () => void
+}): React.JSX.Element {
   switch (nav.pagina) {
     case 'clientes':
       return <Clientes />
     case 'ficha':
       return <FichaCliente key={nav.id ?? 'nuevo'} id={nav.id} />
     case 'ajustes':
-      return <Ajustes />
+      return <Ajustes onBloqueo={alCambiarBloqueo} />
     case 'importar':
       return <Importar />
     case 'cobranza':
@@ -152,12 +160,24 @@ function BuscadorGlobal({ ir }: { ir: (n: Navegacion) => void }): React.JSX.Elem
 function App(): React.JSX.Element {
   const [nav, setNavReal] = useState<Navegacion>({ pagina: 'hoy' })
   const [pendiente, setPendiente] = useState<Navegacion | null>(null)
+  // null = todavía no se sabe si hay que pedir la clave
+  const [bloqueo, setBloqueo] = useState<{ activo: boolean; bloqueado: boolean } | null>(null)
+  const revisarBloqueo = (): void => {
+    window.api
+      .estadoBloqueo()
+      .then(setBloqueo)
+      .catch(() => setBloqueo({ activo: false, bloqueado: false }))
+  }
+  useEffect(revisarBloqueo, [])
   const setNav = (n: Navegacion): void => {
     if (guardia.cambiosSinGuardar) setPendiente(n)
     else setNavReal(n)
   }
   const seccionActiva =
     nav.pagina === 'ficha' || nav.pagina === 'importar' ? 'clientes' : nav.pagina
+
+  if (!bloqueo) return <div className="bloqueo" />
+  if (bloqueo.bloqueado) return <PantallaBloqueo onAbierto={revisarBloqueo} />
 
   return (
     <NavContext.Provider value={setNav}>
@@ -193,10 +213,23 @@ function App(): React.JSX.Element {
             >
               + Cliente nuevo
             </button>
+            {bloqueo.activo && (
+              <button
+                className="boton-icono"
+                title="Bloquear el programa"
+                aria-label="Bloquear el programa"
+                onClick={() => {
+                  if (guardia.cambiosSinGuardar) return setPendiente({ pagina: 'hoy' })
+                  window.api.bloquearAhora().then(revisarBloqueo)
+                }}
+              >
+                <IconoCandado />
+              </button>
+            )}
             <BotonesVentana />
           </header>
           <main className="contenido">
-            <Pagina nav={nav} />
+            <Pagina nav={nav} alCambiarBloqueo={revisarBloqueo} />
           </main>
         </div>
         {pendiente && (

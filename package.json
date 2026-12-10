@@ -1,6 +1,6 @@
 {
   "name": "oficina-contable",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Programa para oficinas contables: clientes, vencimientos y tareas del mes",
   "main": "./out/main/index.js",
   "author": "FCollante",

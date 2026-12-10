@@ -1477,3 +1477,115 @@ table.tabla td:last-child .btn {
 .dos-columnas > * {
   min-width: 0;
 }
+
+/* ---------- Historial del cliente ---------- */
+.historial .mes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.8fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--linea);
+  font-size: 17px;
+}
+
+.historial .mes:last-child {
+  border-bottom: none;
+}
+
+.historial .mes b {
+  text-transform: capitalize;
+}
+
+.historial .mes span {
+  color: var(--gris);
+}
+
+.historial .mes span:last-child {
+  text-align: right;
+}
+
+/* ---------- Pantalla de clave ---------- */
+.bloqueo {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--tinta);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bloqueo header {
+  align-self: stretch;
+  height: 56px;
+  display: flex;
+  -webkit-app-region: drag;
+}
+
+.bloqueo header > * {
+  -webkit-app-region: no-drag;
+}
+
+.bloqueo .botones-ventana button {
+  color: white;
+}
+
+.bloqueo .botones-ventana button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.bloqueo form {
+  margin-top: 14vh;
+  width: min(440px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 36px 38px;
+  animation: subir 0.3s ease both;
+}
+
+.bloqueo form h1 {
+  margin: 0;
+}
+
+.bloqueo form .ayuda {
+  margin: 0;
+}
+
+.bloqueo .sello {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--tinta);
+  color: white;
+  display: grid;
+  place-items: center;
+}
+
+.bloqueo input {
+  font-size: 22px;
+  letter-spacing: 0.2em;
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.boton-icono {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--tinta);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.boton-icono:hover {
+  background: var(--tinta-suave);
+}
