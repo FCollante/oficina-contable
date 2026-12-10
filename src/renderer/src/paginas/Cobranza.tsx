@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Cobranza as DatosCobranza } from '../../../shared/api'
 import { nombrePeriodo } from '../../../shared/fechas'
 import type { Cobro } from '../../../shared/tipos'
+import { limpiarRut } from '../../../shared/rut'
 import { useNavegar } from '../navegacion'
-import { Modal, pesos, textoError, useMensaje } from '../componentes/comunes'
+import { IconoBuscar, Modal, pesos, textoError, useMensaje } from '../componentes/comunes'
 
 function mesActual(): string {
   const d = new Date()
@@ -25,6 +26,7 @@ export function Cobranza(): React.JSX.Element {
   const [datos, setDatos] = useState<DatosCobranza | null>(null)
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [reajuste, setReajuste] = useState<string | null>(null)
+  const [busqueda, setBusqueda] = useState('')
   const [, mostrar, Mensaje] = useMensaje()
 
   const cargar = (p = periodo): void => {
@@ -44,9 +46,18 @@ export function Cobranza(): React.JSX.Element {
 
   if (!datos) return <p className="ayuda">Cargando…</p>
 
-  const filas = datos.filas.filter((f) =>
-    filtro === 'pendientes' ? !f.pagadoEn : filtro === 'pagados' ? !!f.pagadoEn : true
-  )
+  const buscado = busqueda.trim().toLowerCase()
+  const rutBuscado = limpiarRut(buscado)
+  const filas = datos.filas
+    .filter((f) =>
+      filtro === 'pendientes' ? !f.pagadoEn : filtro === 'pagados' ? !!f.pagadoEn : true
+    )
+    .filter(
+      (f) =>
+        !buscado ||
+        f.nombre.toLowerCase().includes(buscado) ||
+        (rutBuscado.length >= 3 && limpiarRut(f.rut).includes(rutBuscado))
+    )
   const esActual = periodo === mesActual()
 
   const copiarRecordatorio = async (f: Cobro): Promise<void> => {
@@ -127,7 +138,7 @@ export function Cobranza(): React.JSX.Element {
           </div>
 
           <div className="barra-herramientas">
-            <div className="filtros" style={{ flex: 1 }}>
+            <div className="filtros">
               {(
                 [
                   ['todos', `Todos (${datos.filas.length})`],
@@ -144,6 +155,19 @@ export function Cobranza(): React.JSX.Element {
                 </button>
               ))}
             </div>
+            {datos.filas.length > 6 ? (
+              <div className="buscador">
+                <IconoBuscar />
+                <input
+                  type="search"
+                  placeholder="Buscar cliente…"
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                />
+              </div>
+            ) : (
+              <div style={{ flex: 1 }} />
+            )}
             <button
               className="btn secundario chico"
               onClick={() =>
@@ -164,7 +188,7 @@ export function Cobranza(): React.JSX.Element {
             )}
           </div>
 
-          <div className="tarjeta sin-relleno lista">
+          <div className={`tarjeta sin-relleno lista ${filas.length > 20 ? 'densa' : ''}`}>
             {filas.length === 0 && <div className="vacio">No hay clientes en este grupo.</div>}
             {filas.map((f) => (
               <div className="fila" key={f.clienteId}>

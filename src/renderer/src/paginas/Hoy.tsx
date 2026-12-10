@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react'
 import { useNavegar } from '../navegacion'
 import type { FilaPanel, PanelHoy, Vencimiento } from '../../../shared/panel'
 import { MESES, diasEntre, fechaLarga, nombrePeriodo } from '../../../shared/fechas'
-import type { CodigoObligacion, Recordatorio, Tarea } from '../../../shared/tipos'
+import {
+  NOMBRE_SERVICIO,
+  type CodigoObligacion,
+  type Recordatorio,
+  type Servicio,
+  type Tarea
+} from '../../../shared/tipos'
 import { EtiquetaEstado, IconoBuscar, textoError, useMensaje } from '../componentes/comunes'
 import { ListaTareas } from '../componentes/ListaTareas'
 
@@ -24,6 +30,12 @@ const NOMBRE_LISTA: Record<CodigoObligacion, string> = {
   DJ: 'Declaraciones Juradas',
   F22: 'Operación Renta (F22)',
   BALANCE: 'Balances terminados'
+}
+
+const ORDEN_SERVICIO: Servicio[] = ['contabilidad', 'remuneraciones', 'renta', 'auditoria']
+
+function clavePaso(t: Tarea): string {
+  return `${t.servicio}|${t.nombre}`
 }
 
 type Filtro = 'todos' | 'atrasados' | 'semana' | 'listos'
@@ -101,10 +113,23 @@ function Titular({ panel }: { panel: PanelHoy }): React.JSX.Element {
   )
 }
 
-function LoQueViene({ vencimientos }: { vencimientos: Vencimiento[] }): React.JSX.Element {
+function LoQueViene({
+  vencimientos,
+  elegido,
+  onElegir
+}: {
+  vencimientos: Vencimiento[]
+  elegido: CodigoObligacion | null
+  onElegir: (codigo: CodigoObligacion | null) => void
+}): React.JSX.Element {
   return (
     <div className="tarjeta">
       <h2>Lo que viene</h2>
+      {vencimientos.length > 0 && (
+        <p className="ayuda" style={{ marginTop: -6 }}>
+          Haz clic en una fecha para ver solo los clientes que faltan.
+        </p>
+      )}
       {vencimientos.length === 0 ? (
         <p className="ayuda">No hay fechas con clientes pendientes.</p>
       ) : (
@@ -120,7 +145,20 @@ function LoQueViene({ vencimientos }: { vencimientos: Vencimiento[] }): React.JS
                     ? 'Vence mañana'
                     : `${fechaLarga(v.fecha).split(' ')[0]}, en ${v.diasFaltan} días`
             return (
-              <li key={`${v.codigo}-${v.fecha}`} className={v.diasFaltan < 0 ? 'vencido' : ''}>
+              <li
+                key={`${v.codigo}-${v.fecha}`}
+                className={`clic ${v.diasFaltan < 0 ? 'vencido' : ''} ${elegido === v.codigo ? 'elegido' : ''}`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={elegido === v.codigo}
+                onClick={() => onElegir(elegido === v.codigo ? null : v.codigo)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onElegir(elegido === v.codigo ? null : v.codigo)
+                  }
+                }}
+              >
                 <div className="fecha">
                   <b>{dia}</b>
                   <span>{MESES[mes - 1].slice(0, 3)}</span>
@@ -236,6 +274,10 @@ export function Hoy(): React.JSX.Element {
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [busqueda, setBusqueda] = useState('')
   const [abiertos, setAbiertos] = useState<Set<number>>(new Set())
+  // Para carteras grandes: trabajar un solo paso, un solo vencimiento o una sola responsable.
+  const [paso, setPaso] = useState('')
+  const [obligacion, setObligacion] = useState<CodigoObligacion | null>(null)
+  const [responsable, setResponsable] = useState('')
   const [, mostrar, Mensaje] = useMensaje()
 
   const cargar = (): void => {
@@ -258,6 +300,20 @@ export function Hoy(): React.JSX.Element {
   }, [])
 
   const marcar = async (t: Tarea, hecho: boolean): Promise<void> => {
+    // Se ve marcado al tiro; después se recarga para tener los estados exactos.
+    setPanel(
+      (p) =>
+        p && {
+          ...p,
+          filas: p.filas.map((f) => {
+            if (f.cliente.id !== t.clienteId) return f
+            const tareas = f.tareas.map((x) =>
+              x.id === t.id ? { ...x, hechoEn: hecho ? 'recién' : null, hechoPor: nombre } : x
+            )
+            return { ...f, tareas, pendientes: tareas.filter((x) => !x.hechoEn).length }
+          })
+        }
+    )
     try {
       await window.api.marcarTarea(t.id, hecho)
     } catch (e) {
@@ -280,6 +336,9 @@ export function Hoy(): React.JSX.Element {
   const pasaFiltro = (f: FilaPanel): boolean => {
     const t = busqueda.trim().toLowerCase()
     if (t && !f.cliente.nombre.toLowerCase().includes(t) && !f.cliente.rut.includes(t)) return false
+    if (responsable && f.cliente.responsable.trim() !== responsable) return false
+    if (obligacion && !f.tareas.some((x) => !x.hechoEn && x.obligacion === obligacion)) return false
+    if (paso && !f.tareas.some((x) => clavePaso(x) === paso)) return false
     if (filtro === 'atrasados') return f.estado === 'atrasado'
     if (filtro === 'listos') return f.estado === 'listo'
     if (filtro === 'semana')
@@ -287,6 +346,33 @@ export function Hoy(): React.JSX.Element {
     return true
   }
   const filas = panel.filas.filter(pasaFiltro)
+
+  // Pasos distintos que existen este mes, en el orden en que se trabajan.
+  const pasos = new Map<string, { texto: string; servicio: Servicio; orden: number }>()
+  for (const f of panel.filas)
+    for (const x of f.tareas)
+      if (!pasos.has(clavePaso(x)))
+        pasos.set(clavePaso(x), {
+          texto: `${x.nombre} (${NOMBRE_SERVICIO[x.servicio]})`,
+          servicio: x.servicio,
+          orden: x.orden
+        })
+  const listaPasos = [...pasos.entries()].sort(
+    ([, a], [, b]) =>
+      ORDEN_SERVICIO.indexOf(a.servicio) - ORDEN_SERVICIO.indexOf(b.servicio) || a.orden - b.orden
+  )
+  const responsables = [
+    ...new Set(panel.filas.map((f) => f.cliente.responsable.trim()).filter(Boolean))
+  ].sort()
+  /** La tarea del paso elegido para un cliente: la pendiente más antigua o, si no hay, la última hecha. */
+  const tareaDelPaso = (f: FilaPanel): Tarea | undefined => {
+    const lista = f.tareas
+      .filter((x) => clavePaso(x) === paso)
+      .sort((a, b) => a.periodo.localeCompare(b.periodo))
+    return lista.find((x) => !x.hechoEn) ?? lista[lista.length - 1]
+  }
+  const faltanDelPaso = paso ? filas.filter((f) => !tareaDelPaso(f)?.hechoEn).length : 0
+  const muchos = panel.filas.length > 6
   const atrasados = panel.filas.filter((f) => f.estado === 'atrasado').length
 
   return (
@@ -379,7 +465,7 @@ export function Hoy(): React.JSX.Element {
                   </button>
                 ))}
               </div>
-              {panel.filas.length > 6 && (
+              {muchos && (
                 <div className="buscador">
                   <IconoBuscar />
                   <input
@@ -392,7 +478,51 @@ export function Hoy(): React.JSX.Element {
               )}
             </div>
 
-            <div className="tarjeta sin-relleno lista">
+            {muchos && (
+              <div className="barra-herramientas">
+                <label className="eleccion">
+                  Trabajar un solo paso
+                  <select value={paso} onChange={(e) => setPaso(e.target.value)}>
+                    <option value="">Todos los pasos</option>
+                    {listaPasos.map(([clave, p]) => (
+                      <option key={clave} value={clave}>
+                        {p.texto}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {responsables.length > 1 && (
+                  <label className="eleccion">
+                    Responsable
+                    <select value={responsable} onChange={(e) => setResponsable(e.target.value)}>
+                      <option value="">Todas</option>
+                      {responsables.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {obligacion && (
+                  <button className="btn secundario chico" onClick={() => setObligacion(null)}>
+                    Solo {NOMBRE_LISTA[obligacion]}: {clientesTexto(filas.length)} ✕
+                  </button>
+                )}
+              </div>
+            )}
+
+            {paso && (
+              <div className="aviso info">
+                <b>{pasos.get(paso)?.texto}</b>:{' '}
+                {faltanDelPaso === 0
+                  ? 'todos los clientes de esta lista están listos.'
+                  : `faltan ${faltanDelPaso} de ${filas.length} clientes.`}{' '}
+                Marca cada cliente con su botón.
+              </div>
+            )}
+
+            <div className={`tarjeta sin-relleno lista ${filas.length > 20 ? 'densa' : ''}`}>
               {filas.length === 0 && <div className="vacio">No hay clientes en este grupo.</div>}
               {filas.map((f) => {
                 const abierto = abiertos.has(f.cliente.id)
@@ -416,6 +546,25 @@ export function Hoy(): React.JSX.Element {
                               : 'Sin fechas pendientes'}
                         </div>
                       </div>
+                      {paso &&
+                        (() => {
+                          const t = tareaDelPaso(f)
+                          if (!t) return null
+                          return (
+                            <>
+                              {t.periodo !== panel.periodo && t.periodo !== panel.periodoAnual && (
+                                <span className="col">{nombrePeriodo(t.periodo)}</span>
+                              )}
+                              <button
+                                className={t.hechoEn ? 'btn secundario chico' : 'btn chico'}
+                                style={{ minWidth: 170 }}
+                                onClick={() => marcar(t, !t.hechoEn)}
+                              >
+                                {t.hechoEn ? '✓ Hecho (deshacer)' : 'Marcar hecho'}
+                              </button>
+                            </>
+                          )
+                        })()}
                       <div className="mini-avance">
                         <small>
                           {hechos} de {f.total} pasos
@@ -445,7 +594,11 @@ export function Hoy(): React.JSX.Element {
           </div>
 
           <div className="lateral">
-            <LoQueViene vencimientos={panel.vencimientos} />
+            <LoQueViene
+              vencimientos={panel.vencimientos}
+              elegido={obligacion}
+              onElegir={setObligacion}
+            />
             <Recordatorios hoy={panel.hoy} />
           </div>
         </div>

@@ -18,6 +18,7 @@ Las versiones nuevas se instalan solas: el programa las descarga mientras lo usa
 ## Qué hace hoy
 
 - **Hoy**: cuánto falta para el próximo vencimiento (F29, Previred, Libro de Remuneraciones, Declaraciones Juradas, F22), cuántos clientes faltan y qué paso le queda a cada uno. Incluye tus recordatorios propios y deja guardar el estado del mes en Excel.
+- **Pensado para muchos clientes**: con más de cien clientes, en Hoy se puede trabajar un solo paso para todos (por ejemplo, marcar a quién ya se le declaró el F29), ver solo los que faltan para un vencimiento o filtrar por responsable.
 - **Calendario**: el mes completo con los vencimientos, los feriados y tus recordatorios.
 - **Clientes**: ficha de cada cliente con sus datos, servicios, contacto y claves (SII, Previred, etc.) guardadas con candado. Desde la ficha se abre WhatsApp o el correo con un mensaje listo (pedir documentos, avisar el F29, cobrar el honorario).
 - **Cobranza**: los honorarios de cada mes, quién pagó, quién debe y cuánto se arrastra de meses anteriores. Se guarda en Excel y permite reajustar todos los honorarios de una vez (por ejemplo, por IPC).
