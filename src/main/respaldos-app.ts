@@ -5,13 +5,7 @@ import type { Base } from './db/conexion'
 import type { Repositorio } from './db/repositorio'
 import { ErrorUsuaria } from './errores'
 import { registrar } from './log'
-import {
-  listarRespaldos,
-  respaldar,
-  respaldarSiCambio,
-  respaldarSiCorresponde,
-  restaurarSeguro
-} from './respaldo'
+import { listarRespaldos, respaldar, respaldarSiCorresponde, restaurarSeguro } from './respaldo'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 
 export function carpetaRespaldosPorDefecto(): string {
@@ -39,11 +33,18 @@ export function carpetasParaRecuperar(): string[] {
 
 /** Respalda al abrir y revisa cada hora mientras el programa está abierto. */
 export function iniciarRespaldoAutomatico(repo: Repositorio, base: Base): void {
+  // Con los datos cifrados no sirve comparar archivos (cada guardado sale distinto):
+  // se lleva la cuenta de los cambios que ya quedaron en un respaldo.
+  let respaldado = base.cambios()
   const revisar = (): void => {
     try {
       base.guardar()
+      const cambios = base.cambios()
       const hecho = respaldarSiCorresponde(base.ruta!, carpetaRespaldos(repo), new Date(), 60)
-      if (hecho) registrar('info', `Respaldo automático: ${hecho}`)
+      if (hecho) {
+        respaldado = cambios
+        registrar('info', `Respaldo automático: ${hecho}`)
+      }
     } catch (e) {
       registrar('error', 'Falló el respaldo automático', e)
     }
@@ -53,9 +54,10 @@ export function iniciarRespaldoAutomatico(repo: Repositorio, base: Base): void {
   // Al cerrar se guarda otra copia si algo cambió, para no perder el trabajo del día.
   app.on('before-quit', () => {
     try {
+      if (base.cambios() === respaldado) return
       base.guardar()
-      const hecho = respaldarSiCambio(base.ruta!, carpetaRespaldos(repo), new Date(), 60)
-      if (hecho) registrar('info', `Respaldo al cerrar: ${hecho}`)
+      const hecho = respaldar(base.ruta!, carpetaRespaldos(repo), new Date(), 60)
+      registrar('info', `Respaldo al cerrar: ${hecho}`)
     } catch (e) {
       registrar('error', 'Falló el respaldo al cerrar', e)
     }

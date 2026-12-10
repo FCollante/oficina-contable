@@ -2,13 +2,11 @@ import { app, shell, BrowserWindow, dialog, Notification } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { abrirBase } from './db/conexion'
-import { Repositorio } from './db/repositorio'
 import { crearApi, hoyLocal, registrarIpc } from './ipc'
 import { bajarIndicadores } from './indicadores'
-import type { Indicadores } from '../shared/api'
+import type { Api, Indicadores } from '../shared/api'
 import { crearApiArchivos, crearExportarCobranza, crearExportarEstado } from './archivos'
-import { crearBloqueo } from './bloqueo'
+import { crearSesion } from './sesion'
 import { avisoDelDia } from '../shared/avisos'
 import {
   crearApiRespaldos,
@@ -34,7 +32,11 @@ function crearVentana(): void {
     icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      // En el programa instalado no se pueden abrir las herramientas de desarrollo.
+      devTools: !app.isPackaged
     }
   })
 
@@ -43,6 +45,8 @@ function crearVentana(): void {
     ventana.show()
   })
 
+  // La ventana solo muestra el programa: no puede navegar a ninguna otra página.
+  ventana.webContents.on('will-navigate', (evento) => evento.preventDefault())
   ventana.webContents.setWindowOpenHandler((details) => {
     if (details.url.startsWith('https://') || details.url.startsWith('mailto:'))
       shell.openExternal(details.url)
@@ -78,80 +82,114 @@ async function iniciar(): Promise<void> {
   iniciarRegistro(join(carpetaDatos, 'registro.log'))
   registrar('info', `Inicio versión ${app.getVersion()}`)
 
-  const base = await abrirBase(join(carpetaDatos, 'datos.sqlite'), carpetasParaRecuperar())
-  const repo = new Repositorio(base)
-  const api = crearApi(repo, { ...crearApiArchivos(repo), ...crearApiRespaldos(repo, base) })
   const laVentana = (): BrowserWindow | undefined => BrowserWindow.getAllWindows()[0]
-  api.ventanaMinimizar = async () => laVentana()?.minimize()
-  api.ventanaAgrandar = async () => {
-    const v = laVentana()
-    if (!v) return false
-    if (v.isMaximized()) v.unmaximize()
-    else v.maximize()
-    return v.isMaximized()
-  }
-  api.ventanaCerrar = async () => laVentana()?.close()
-  api.exportarEstadoMes = crearExportarEstado(() => api.panelHoy())
-  api.exportarCobranza = crearExportarCobranza((periodo) => api.cobranza(periodo))
+  /** Lo que depende de los datos. Queda vacío hasta que se abren (con la clave, si la hay). */
+  let apiDatos: Api | null = null
+  let guardarSiCambio = (): void => undefined
+  let avisoPendiente: string | null | undefined
 
-  // Clave para abrir el programa. Quien lo instaló puede quitarla abriéndolo con --quitar-clave.
-  if (process.argv.includes('--quitar-clave')) repo.guardarAjuste('bloqueo', '')
-  const bloqueo = crearBloqueo(repo)
-  api.estadoBloqueo = async () => bloqueo.estado()
-  api.desbloquear = async (clave) => {
-    if (bloqueo.desbloquear(clave)) return true
-    // Pausa corta para que no se pueda probar claves a toda velocidad.
-    await new Promise((listo) => setTimeout(listo, 700))
-    return false
-  }
-  api.definirBloqueo = async (actual, nueva) => bloqueo.definir(actual, nueva)
-  api.bloquearAhora = async () => bloqueo.bloquear()
+  const sesion = crearSesion({
+    ruta: join(carpetaDatos, 'datos.sqlite'),
+    carpetas: (repo) => [
+      ...new Set([...(repo ? [carpetaRespaldos(repo)] : []), ...carpetasParaRecuperar()])
+    ],
+    alAbrir: ({ base, repo }) => {
+      const api = crearApi(repo, { ...crearApiArchivos(repo), ...crearApiRespaldos(repo, base) })
+      api.exportarEstadoMes = crearExportarEstado(() => api.panelHoy())
+      api.exportarCobranza = crearExportarCobranza((periodo) => api.cobranza(periodo))
+      // Indicadores del día: se bajan una vez al día y quedan guardados por si no hay internet.
+      api.indicadores = async () => {
+        const hoy = hoyLocal()
+        const guardado = JSON.parse(repo.ajuste('indicadores') ?? 'null') as Indicadores | null
+        if (guardado?.fecha === hoy) return guardado
+        const nuevos = await bajarIndicadores()
+        if (!nuevos) return guardado
+        const conFecha = { ...nuevos, fecha: hoy }
+        repo.guardarAjuste('indicadores', JSON.stringify(conFecha))
+        return conFecha
+      }
+      const ajustes = api.ajustes
+      api.ajustes = async () => ({ ...(await ajustes()), carpetaRespaldo: carpetaRespaldos(repo) })
+      apiDatos = api
+      guardarSiCambio = () => base.guardarSiCambio()
+      if (base.recuperacion) avisoPendiente = base.recuperacion.desde
+      iniciarRespaldoAutomatico(repo, base)
 
-  // Aviso de Windows una vez al día con lo que vence pronto y los recordatorios de hoy.
-  const avisar = async (): Promise<void> => {
-    try {
-      const hoy = hoyLocal()
-      if (repo.ajuste('avisoDia') === hoy || !Notification.isSupported()) return
-      const panel = await api.panelHoy()
-      const aviso = avisoDelDia(panel.vencimientos, repo.recordatorios(), hoy)
-      repo.guardarAjuste('avisoDia', hoy)
-      base.guardar()
-      if (!aviso) return
-      const n = new Notification({ title: aviso.titulo, body: aviso.cuerpo, icon })
-      n.on('click', () => {
-        const v = laVentana()
-        if (v?.isMinimized()) v.restore()
-        v?.focus()
-      })
-      n.show()
-    } catch (e) {
-      registrar('error', 'No se pudo mostrar el aviso del día', e)
+      // Aviso de Windows una vez al día con lo que vence pronto y los recordatorios de hoy.
+      const avisar = async (): Promise<void> => {
+        try {
+          const hoy = hoyLocal()
+          if (sesion.estado().bloqueado || !Notification.isSupported()) return
+          if (repo.ajuste('avisoDia') === hoy) return
+          const panel = await api.panelHoy()
+          const aviso = avisoDelDia(panel.vencimientos, repo.recordatorios(), hoy)
+          repo.guardarAjuste('avisoDia', hoy)
+          base.guardar()
+          if (!aviso) return
+          const n = new Notification({ title: aviso.titulo, body: aviso.cuerpo, icon })
+          n.on('click', () => {
+            const v = laVentana()
+            if (v?.isMinimized()) v.restore()
+            v?.focus()
+          })
+          n.show()
+        } catch (e) {
+          registrar('error', 'No se pudo mostrar el aviso del día', e)
+        }
+      }
+      if (!process.env['OFICINA_CONTABLE_DATOS']) {
+        setTimeout(avisar, 8000)
+        // Si el programa queda abierto varios días, vuelve a avisar cada mañana.
+        setInterval(avisar, 60 * 60 * 1000)
+      }
     }
+  })
+
+  // Lo que funciona siempre, con o sin los datos abiertos: la ventana y la clave.
+  let fallos = 0
+  const portero: Partial<Api> = {
+    ventanaMinimizar: async () => laVentana()?.minimize(),
+    ventanaAgrandar: async () => {
+      const v = laVentana()
+      if (!v) return false
+      if (v.isMaximized()) v.unmaximize()
+      else v.maximize()
+      return v.isMaximized()
+    },
+    ventanaCerrar: async () => laVentana()?.close(),
+    estadoBloqueo: async () => sesion.estado(),
+    desbloquear: async (clave) => {
+      const r = await sesion.desbloquear(clave)
+      if (r.ok) {
+        fallos = 0
+        if (avisoPendiente !== undefined) {
+          avisarRecuperacion(avisoPendiente)
+          avisoPendiente = undefined
+        }
+        return r
+      }
+      // Cada intento fallido espera más, para que no se pueda probar claves a toda velocidad.
+      fallos++
+      await new Promise((listo) => setTimeout(listo, Math.min(700 * fallos, 15000)))
+      return r
+    },
+    definirBloqueo: async (actual, nueva) => sesion.definirClave(actual, nueva),
+    bloquearAhora: async () => sesion.bloquear()
   }
-  // Indicadores del día: se bajan una vez al día y quedan guardados por si no hay internet.
-  api.indicadores = async () => {
-    const hoy = hoyLocal()
-    const guardado = JSON.parse(repo.ajuste('indicadores') ?? 'null') as Indicadores | null
-    if (guardado?.fecha === hoy) return guardado
-    const nuevos = await bajarIndicadores()
-    if (!nuevos) return guardado
-    const conFecha = { ...nuevos, fecha: hoy }
-    repo.guardarAjuste('indicadores', JSON.stringify(conFecha))
-    return conFecha
-  }
-  const ajustes = api.ajustes
-  api.ajustes = async () => ({ ...(await ajustes()), carpetaRespaldo: carpetaRespaldos(repo) })
-  registrarIpc(api, () => base.guardarSiCambio(), bloqueo.permite)
+
+  await sesion.iniciar()
+  registrarIpc(
+    () => ({ ...(apiDatos ?? {}), ...portero }),
+    () => guardarSiCambio(),
+    sesion.permite
+  )
 
   crearVentana()
-  if (base.recuperacion) avisarRecuperacion(base.recuperacion.desde)
-  iniciarRespaldoAutomatico(repo, base)
-  revisarActualizaciones()
-  if (!process.env['OFICINA_CONTABLE_DATOS']) {
-    setTimeout(avisar, 8000)
-    // Si el programa queda abierto varios días, vuelve a avisar cada mañana.
-    setInterval(avisar, 60 * 60 * 1000)
+  if (avisoPendiente !== undefined) {
+    avisarRecuperacion(avisoPendiente)
+    avisoPendiente = undefined
   }
+  revisarActualizaciones()
 }
 
 // Para pruebas: permite usar otra carpeta de datos sin tocar la real.

@@ -24,6 +24,8 @@ import { Importar } from './paginas/Importar'
 import { Ajustes } from './paginas/Ajustes'
 import { Hoy } from './paginas/Hoy'
 
+const MINUTOS_SIN_USO = 10
+
 type Seccion = 'hoy' | 'calendario' | 'clientes' | 'cobranza' | 'herramientas' | 'ajustes'
 
 const SECCIONES: { pagina: Seccion; texto: string; icono: React.JSX.Element }[] = [
@@ -169,6 +171,37 @@ function App(): React.JSX.Element {
       .catch(() => setBloqueo({ activo: false, bloqueado: false }))
   }
   useEffect(revisarBloqueo, [])
+  // Una vez adentro, un bloqueo posterior tapa la pantalla sin perder lo que se estaba haciendo.
+  const [entro, setEntro] = useState(false)
+  const [sinFranja, setSinFranja] = useState(false)
+  if (bloqueo && !bloqueo.bloqueado && !entro) setEntro(true)
+
+  // Con clave puesta, el programa se bloquea solo tras 10 minutos sin usarlo.
+  const conClave = !!bloqueo?.activo && !bloqueo.bloqueado
+  useEffect(() => {
+    if (!conClave) return
+    let reloj: ReturnType<typeof setTimeout>
+    const reiniciar = (): void => {
+      clearTimeout(reloj)
+      reloj = setTimeout(
+        () => window.api.bloquearAhora().then(revisarBloqueo),
+        MINUTOS_SIN_USO * 60 * 1000
+      )
+    }
+    const eventos = ['mousemove', 'mousedown', 'keydown', 'wheel'] as const
+    for (const e of eventos) window.addEventListener(e, reiniciar, { passive: true })
+    reiniciar()
+    return () => {
+      clearTimeout(reloj)
+      for (const e of eventos) window.removeEventListener(e, reiniciar)
+    }
+  }, [conClave])
+
+  const alDesbloquear = (): void => {
+    revisarBloqueo()
+    // Las pantallas que se refrescan al volver a la ventana se ponen al día.
+    setTimeout(() => window.dispatchEvent(new Event('focus')), 200)
+  }
   const setNav = (n: Navegacion): void => {
     if (guardia.cambiosSinGuardar) setPendiente(n)
     else setNavReal(n)
@@ -177,11 +210,11 @@ function App(): React.JSX.Element {
     nav.pagina === 'ficha' || nav.pagina === 'importar' ? 'clientes' : nav.pagina
 
   if (!bloqueo) return <div className="bloqueo" />
-  if (bloqueo.bloqueado) return <PantallaBloqueo onAbierto={revisarBloqueo} />
+  if (bloqueo.bloqueado && !entro) return <PantallaBloqueo onAbierto={alDesbloquear} />
 
   return (
     <NavContext.Provider value={setNav}>
-      <div className="app">
+      <div className="app" inert={bloqueo.bloqueado}>
         <nav className="menu">
           <div className="marca">
             <span className="sello">
@@ -218,16 +251,27 @@ function App(): React.JSX.Element {
                 className="boton-icono"
                 title="Bloquear el programa"
                 aria-label="Bloquear el programa"
-                onClick={() => {
-                  if (guardia.cambiosSinGuardar) return setPendiente({ pagina: 'hoy' })
-                  window.api.bloquearAhora().then(revisarBloqueo)
-                }}
+                onClick={() => window.api.bloquearAhora().then(revisarBloqueo)}
               >
                 <IconoCandado />
               </button>
             )}
             <BotonesVentana />
           </header>
+          {!bloqueo.activo && !sinFranja && nav.pagina !== 'ajustes' && (
+            <div className="franja-clave">
+              <span>
+                Tus datos todavía no tienen clave: si se pierde o roban el computador, cualquiera
+                podría leerlos.
+              </span>
+              <button className="btn chico" onClick={() => setNav({ pagina: 'ajustes' })}>
+                Poner clave
+              </button>
+              <button className="btn secundario chico" onClick={() => setSinFranja(true)}>
+                Ahora no
+              </button>
+            </div>
+          )}
           <main className="contenido">
             <Pagina nav={nav} alCambiarBloqueo={revisarBloqueo} />
           </main>
@@ -247,6 +291,11 @@ function App(): React.JSX.Element {
           />
         )}
       </div>
+      {bloqueo.bloqueado && (
+        <div className="encima">
+          <PantallaBloqueo onAbierto={alDesbloquear} />
+        </div>
+      )}
     </NavContext.Provider>
   )
 }

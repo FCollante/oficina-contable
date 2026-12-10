@@ -284,7 +284,11 @@ export function Hoy(): React.JSX.Element {
     window.api
       .panelHoy()
       .then(setPanel)
-      .catch((e) => mostrar({ tipo: 'error', texto: textoError(e) }))
+      .catch((e) => {
+        // Bloqueado por inactividad: se vuelve a cargar al desbloquear.
+        if (textoError(e) !== 'El programa está bloqueado.')
+          mostrar({ tipo: 'error', texto: textoError(e) })
+      })
   }
   useEffect(() => {
     cargar()

@@ -1,6 +1,6 @@
 {
   "name": "oficina-contable",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Programa para oficinas contables: clientes, vencimientos y tareas del mes",
   "main": "./out/main/index.js",
   "author": "FCollante",
@@ -17,7 +17,8 @@
     "postinstall": "install-electron && electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win --publish never",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "build:prueba": "npm run build && electron-builder --dir --publish never -c.directories.output=release-prueba -c.electronFuses.enableNodeCliInspectArguments=true"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

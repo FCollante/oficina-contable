@@ -27,15 +27,22 @@ Las versiones nuevas se instalan solas: el programa las descarga mientras lo usa
 - **Ajustes**: fechas de vencimiento, feriados, pasos de cada servicio y respaldos.
 - **Documentos e historial**: cada cliente tiene su carpeta en Documentos y un resumen mes a mes de lo que se hizo y lo que pagó.
 - **Avisos de Windows**: una vez al día avisa lo que vence en los próximos tres días y los recordatorios de hoy.
-- **Clave para abrir** (opcional): para que nadie más que use el computador vea a los clientes.
+- **Clave del programa**: cifra los datos y los respaldos. Ver la sección Seguridad.
 - **Buscador**: desde cualquier pantalla, con Ctrl+K, se encuentra un cliente por nombre o RUT.
 
 ## Tus datos
 
 - Todo queda **solo en tu computador**. Nada de tus clientes se sube a internet. Lo único que el programa baja de internet son los valores del día (UF, UTM, dólar) y las versiones nuevas.
-- Las claves de los clientes se guardan cifradas con tu usuario de Windows.
-- Si pusiste clave para abrir el programa y se te olvidó, quien lo instaló puede quitarla abriendo el programa una vez con la opción `--quitar-clave`. Los datos no se pierden.
 - Cada día, y al cerrar el programa si hubo cambios, se guarda una copia de respaldo (por defecto en `Documentos\Oficina Contable - Respaldos`). Desde **Ajustes** puedes elegir otra carpeta, por ejemplo una de OneDrive.
+
+## Seguridad
+
+- **Clave del programa.** Al ponerla en Ajustes, el archivo de datos y todos los respaldos quedan cifrados (AES-256). Sin la clave no se pueden leer, aunque alguien se lleve el computador o copie los archivos. Mientras no se escribe la clave, el programa ni siquiera carga los datos.
+- **Código de recuperación.** Al poner la clave se muestra una sola vez un código para anotar en papel. Es la única forma de entrar si se olvida la clave. Sin la clave y sin el código, los datos no se pueden recuperar: nadie tiene una llave maestra.
+- **Bloqueo automático.** Con clave puesta, el programa se bloquea solo a los 10 minutos sin uso, y también con el candado de la barra de arriba.
+- **Claves de los clientes** (SII, Previred, etc.): además van cifradas con tu usuario de Windows.
+- **Qué no cubre.** Los archivos que tú guardas fuera del programa (los Excel que exportas y las carpetas de documentos de los clientes) quedan como cualquier archivo de Windows. Para proteger todo el disco, activa BitLocker o el cifrado de dispositivo de Windows y usa una contraseña en tu cuenta de Windows.
+- El código es público a propósito: la seguridad no depende de esconder cómo funciona el programa, sino de que la llave solo sale de tu clave.
 
 ## Próximamente
 
