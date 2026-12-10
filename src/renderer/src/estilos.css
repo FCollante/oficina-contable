@@ -1660,3 +1660,60 @@ table.tabla td:last-child .btn {
 .proximos li.elegido {
   box-shadow: inset 0 0 0 2px var(--tinta);
 }
+
+/* ---------- Clave y código de recuperación ---------- */
+.codigo-recuperacion {
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--tinta);
+  background: var(--tinta-suave);
+  border: 2px dashed var(--tinta);
+  border-radius: 12px;
+  padding: 18px 12px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.bloqueo input {
+  font-size: 20px;
+  letter-spacing: normal;
+}
+
+.bloqueo input.clave {
+  font-size: 22px;
+  letter-spacing: 0.2em;
+}
+
+.bloqueo .campo {
+  margin: 0;
+}
+
+.bloqueo .olvido {
+  align-self: center;
+  color: var(--gris);
+  text-decoration: underline;
+  font-size: 16px;
+}
+
+.bloqueo.encima {
+  animation: aparecer 0.2s ease-out;
+}
+
+.franja-clave {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px clamp(28px, 3.2vw, 64px);
+  background: var(--amarillo-claro);
+  border-bottom: 1px solid var(--borde);
+  font-size: 17px;
+}
+
+.franja-clave span {
+  flex: 1;
+  min-width: 260px;
+}

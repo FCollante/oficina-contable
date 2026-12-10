@@ -146,7 +146,7 @@ export function crearApi(
     exportarCobranza: noDisponible,
     abrirCarpetaCliente: noDisponible,
     estadoBloqueo: async () => ({ activo: false, bloqueado: false }),
-    desbloquear: async () => true,
+    desbloquear: async () => ({ ok: true, conCodigo: false, codigoNuevo: null }),
     definirBloqueo: noDisponible,
     bloquearAhora: async () => undefined,
     historialCliente: async (clienteId) => repo.historialCliente(clienteId),
@@ -189,16 +189,22 @@ export function crearApi(
   return api
 }
 
+/**
+ * `api` puede ser una función: así los datos se conectan recién cuando se abre con la clave.
+ * Lo que la función no entregue se responde como bloqueado.
+ */
 export function registrarIpc(
-  api: Api,
+  api: Api | (() => Partial<Api>),
   alCambiar: () => void,
   permite: (metodo: keyof Api) => boolean = () => true
 ): void {
+  const actual = typeof api === 'function' ? api : () => api
   for (const metodo of METODOS_API) {
     ipcMain.handle(metodo, async (_evento, ...args: unknown[]): Promise<Respuesta<unknown>> => {
       try {
         if (!permite(metodo)) return { ok: false, error: 'El programa está bloqueado.' }
-        const fn = api[metodo] as (...a: unknown[]) => Promise<unknown>
+        const fn = actual()[metodo] as ((...a: unknown[]) => Promise<unknown>) | undefined
+        if (!fn) return { ok: false, error: 'El programa está bloqueado.' }
         const valor = await fn(...args)
         alCambiar()
         return { ok: true, valor }

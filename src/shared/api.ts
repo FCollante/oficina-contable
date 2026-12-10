@@ -132,9 +132,18 @@ export interface Api {
   abrirCarpetaCliente(clienteId: number): Promise<void>
 
   estadoBloqueo(): Promise<{ activo: boolean; bloqueado: boolean }>
-  desbloquear(clave: string): Promise<boolean>
-  /** nueva = null quita la clave. */
-  definirBloqueo(actual: string, nueva: string | null): Promise<void>
+  /**
+   * Acepta la clave o el código de recuperación. conCodigo = entró con el código y debe poner
+   * una clave nueva. codigoNuevo = se creó un código de recuperación que hay que mostrar.
+   */
+  desbloquear(
+    clave: string
+  ): Promise<{ ok: boolean; conCodigo: boolean; codigoNuevo: string | null }>
+  /**
+   * Pone, cambia o quita (nueva = null) la clave que cifra los datos. Devuelve el código de
+   * recuperación cuando se crea uno nuevo.
+   */
+  definirBloqueo(actual: string, nueva: string | null): Promise<string | null>
   bloquearAhora(): Promise<void>
 
   ventanaMinimizar(): Promise<void>

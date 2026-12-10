@@ -142,36 +142,7 @@ const pasos = {
     await foto('32-reajuste-listo')
     await w.click('.menu button:has-text("Ajustes")')
     await w.waitForTimeout(400)
-    const tarjeta = w.locator('.tarjeta:has-text("Clave para abrir el programa")')
-    await tarjeta.locator('input >> nth=0').fill('clave123')
-    await tarjeta.locator('input >> nth=1').fill('clave123')
-    await tarjeta.locator('text=Poner clave').click()
-    await w.waitForTimeout(400)
-    await tarjeta.scrollIntoViewIfNeeded()
     await foto('33-ajustes-clave')
-    await w.click('[aria-label="Bloquear el programa"]')
-    await w.waitForTimeout(500)
-    await w.fill('.bloqueo input', 'mala')
-    await w.click('.bloqueo button[type=submit]')
-    await w.waitForTimeout(1200)
-    await foto('34-bloqueo-error')
-    const bloqueado = await w.evaluate(() =>
-      window.api.listarClientes().then(
-        () => 'ABIERTO',
-        (e) => e.message
-      )
-    )
-    console.log('Con el programa bloqueado, pedir clientes responde:', bloqueado)
-    await w.fill('.bloqueo input', 'clave123')
-    await w.click('.bloqueo button[type=submit]')
-    await w.waitForTimeout(600)
-    await foto('35-desbloqueado')
-    // Deja el programa sin clave para los pasos siguientes
-    await w.click('.menu button:has-text("Ajustes")')
-    await w.waitForTimeout(300)
-    await tarjeta.locator('input >> nth=0').fill('clave123')
-    await tarjeta.locator('text=Quitar la clave').click()
-    await w.waitForTimeout(300)
   },
   async singuardar() {
     await w.click('.menu button:has-text("Clientes")')

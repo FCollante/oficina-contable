@@ -31,6 +31,15 @@ nsis:
   createDesktopShortcut: always
   createStartMenuShortcut: true
   deleteAppDataOnUninstall: false
+# Endurecimiento del ejecutable: no se puede usar como Node, no acepta opciones de depuración
+# y solo carga el código original empaquetado (si alguien lo altera, no parte).
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 npmRebuild: false
 publish:
   provider: github
