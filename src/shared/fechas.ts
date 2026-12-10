@@ -59,7 +59,7 @@ export function diasEntre(desde: string, hasta: string): number {
   return Math.round((aFecha(hasta).getTime() - aFecha(desde).getTime()) / DIA_MS)
 }
 
-const MESES = [
+export const MESES = [
   'enero',
   'febrero',
   'marzo',

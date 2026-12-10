@@ -1,4 +1,24 @@
 export type Servicio = 'contabilidad' | 'remuneraciones' | 'renta' | 'auditoria'
+/** Nota propia con fecha opcional ("llamar a la notaría el 15"). */
+export interface Recordatorio {
+  id: number
+  texto: string
+  fecha: string | null
+  hechoEn: string | null
+}
+
+/** Honorario de un cliente en un mes ("2026-12"). */
+export interface Cobro {
+  clienteId: number
+  nombre: string
+  rut: string
+  periodo: string
+  monto: number
+  pagadoEn: string | null
+  /** Suma de meses anteriores que siguen sin pagar. */
+  deudaAnterior: number
+}
+
 export type TipoCliente = 'empresa' | 'persona_giro' | 'persona_sin_giro'
 
 export interface Cliente {

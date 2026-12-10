@@ -1,6 +1,14 @@
 import type { Feriado } from './feriados'
 import type { PanelHoy } from './panel'
-import type { Cliente, ClienteNuevo, PasoPlantilla, Regla, Tarea } from './tipos'
+import type {
+  Cliente,
+  ClienteNuevo,
+  Cobro,
+  PasoPlantilla,
+  Recordatorio,
+  Regla,
+  Tarea
+} from './tipos'
 
 export interface ClaveResumen {
   id: number
@@ -20,6 +28,24 @@ export interface Ajustes {
 }
 
 /** Todo lo que la pantalla le puede pedir al programa. Cada método es un canal IPC con el mismo nombre. */
+export interface Cobranza {
+  periodo: string
+  filas: Cobro[]
+  cobrado: number
+  pendiente: number
+  /** Suma de meses anteriores sin pagar de todos los clientes. */
+  deudaAnterior: number
+}
+
+export interface Indicadores {
+  uf: number
+  utm: number
+  dolar: number
+  euro: number
+  /** Día en que se bajaron, "YYYY-MM-DD". */
+  fecha: string
+}
+
 export interface Api {
   listarClientes(incluirArchivados?: boolean): Promise<Cliente[]>
   obtenerCliente(id: number): Promise<Cliente | null>
@@ -64,12 +90,34 @@ export interface Api {
   exportarCartera(): Promise<boolean>
   importarCartera(): Promise<{ nuevos: number; actualizados: number } | null>
 
-  listarRespaldos(): Promise<{ nombre: string; ruta: string; fecha: string }[]>
+  listarRespaldos(): Promise<
+    { nombre: string; ruta: string; fecha: string; antesDeRestaurar: boolean }[]
+  >
   respaldarAhora(): Promise<string>
   /** Reemplaza los datos por el respaldo y reinicia el programa. */
   restaurarRespaldo(ruta: string): Promise<void>
   elegirCarpetaRespaldo(): Promise<string | null>
   abrirCarpetaRespaldos(): Promise<void>
+
+  recordatorios(): Promise<Recordatorio[]>
+  guardarRecordatorio(r: { texto: string; fecha: string | null }): Promise<void>
+  marcarRecordatorio(id: number, hecho: boolean): Promise<void>
+  borrarRecordatorio(id: number): Promise<void>
+  /** Guarda un Excel con el estado del mes de cada cliente. false si cancela. */
+  exportarEstadoMes(): Promise<boolean>
+
+  /** Honorarios de un mes ("2026-12"). */
+  cobranza(periodo: string): Promise<Cobranza>
+  marcarCobro(clienteId: number, periodo: string, pagado: boolean): Promise<void>
+  /** Marca como pagados los meses anteriores pendientes de un cliente. */
+  saldarDeuda(clienteId: number, periodo: string): Promise<void>
+  /** UF, UTM, dólar y euro. null si no hay internet y nunca se bajaron. */
+  indicadores(): Promise<Indicadores | null>
+
+  ventanaMinimizar(): Promise<void>
+  /** Agranda o achica la ventana. Devuelve true si quedó agrandada. */
+  ventanaAgrandar(): Promise<boolean>
+  ventanaCerrar(): Promise<void>
 }
 
 export const METODOS_API: (keyof Api)[] = [
@@ -103,7 +151,19 @@ export const METODOS_API: (keyof Api)[] = [
   'respaldarAhora',
   'restaurarRespaldo',
   'elegirCarpetaRespaldo',
-  'abrirCarpetaRespaldos'
+  'abrirCarpetaRespaldos',
+  'recordatorios',
+  'guardarRecordatorio',
+  'marcarRecordatorio',
+  'borrarRecordatorio',
+  'exportarEstadoMes',
+  'cobranza',
+  'marcarCobro',
+  'saldarDeuda',
+  'indicadores',
+  'ventanaMinimizar',
+  'ventanaAgrandar',
+  'ventanaCerrar'
 ]
 
 /** Respuesta que viaja por IPC: así los errores llegan con su mensaje limpio. */

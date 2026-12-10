@@ -167,3 +167,51 @@ describe('asegurarFeriados', () => {
     expect(repo.feriados().some((f) => f.fecha === '2027-12-25')).toBe(false)
   })
 })
+
+describe('recordatorios', () => {
+  it('se guardan, se marcan como hechos y se borran', () => {
+    const id = repo.guardarRecordatorio({ texto: 'Llamar a la notaría', fecha: '2026-12-15' })
+    repo.guardarRecordatorio({ texto: 'Sin fecha', fecha: null })
+    expect(repo.recordatorios().map((r) => r.texto)).toEqual(['Llamar a la notaría', 'Sin fecha'])
+    repo.marcarRecordatorio(id, true)
+    expect(repo.recordatorios().find((r) => r.id === id)?.hechoEn).not.toBeNull()
+    repo.borrarRecordatorio(id)
+    expect(repo.recordatorios()).toHaveLength(1)
+  })
+})
+
+describe('cobranza de honorarios', () => {
+  it('crea un cobro por cliente con honorario, sin duplicar, y deja marcar el pago', () => {
+    const a = repo.guardarCliente(nuevo({ nombre: 'Con honorario', honorario: 80000 }))
+    repo.guardarCliente(nuevo({ nombre: 'Sin honorario', rut: '', honorario: 0 }))
+    repo.asegurarCobros('2026-12')
+    repo.asegurarCobros('2026-12')
+    const cobros = repo.cobrosDe('2026-12')
+    expect(cobros).toHaveLength(1)
+    expect(cobros[0]).toMatchObject({
+      clienteId: a,
+      monto: 80000,
+      pagadoEn: null,
+      deudaAnterior: 0
+    })
+    repo.marcarCobro(a, '2026-12', '2026-12-09')
+    expect(repo.cobrosDe('2026-12')[0].pagadoEn).toBe('2026-12-09')
+  })
+  it('suma lo que quedó sin pagar de meses anteriores', () => {
+    const a = repo.guardarCliente(nuevo({ nombre: 'Moroso', honorario: 50000 }))
+    repo.asegurarCobros('2026-10')
+    repo.asegurarCobros('2026-11')
+    repo.asegurarCobros('2026-12')
+    repo.marcarCobro(a, '2026-10', '2026-10-30')
+    expect(repo.cobrosDe('2026-12')[0].deudaAnterior).toBe(50000)
+  })
+  it('un mes ya creado conserva su monto aunque cambie el honorario', () => {
+    const a = repo.guardarCliente(nuevo({ nombre: 'Sube', honorario: 50000 }))
+    repo.asegurarCobros('2026-11')
+    repo.guardarCliente({ ...repo.obtenerCliente(a)!, honorario: 70000 })
+    repo.asegurarCobros('2026-11')
+    repo.asegurarCobros('2026-12')
+    expect(repo.cobrosDe('2026-11')[0].monto).toBe(50000)
+    expect(repo.cobrosDe('2026-12')[0].monto).toBe(70000)
+  })
+})

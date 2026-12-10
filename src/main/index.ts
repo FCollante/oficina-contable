@@ -4,8 +4,10 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { abrirBase } from './db/conexion'
 import { Repositorio } from './db/repositorio'
-import { crearApi, registrarIpc } from './ipc'
-import { crearApiArchivos } from './archivos'
+import { crearApi, hoyLocal, registrarIpc } from './ipc'
+import { bajarIndicadores } from './indicadores'
+import type { Indicadores } from '../shared/api'
+import { crearApiArchivos, crearExportarEstado } from './archivos'
 import {
   crearApiRespaldos,
   iniciarRespaldoAutomatico,
@@ -24,6 +26,9 @@ function crearVentana(): void {
     show: false,
     title: 'Oficina Contable',
     autoHideMenuBar: true,
+    // Sin marco de Windows: la barra de arriba y sus botones los dibuja el programa.
+    frame: false,
+    backgroundColor: '#f1f4f0',
     icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -74,6 +79,28 @@ async function iniciar(): Promise<void> {
   const base = await abrirBase(join(carpetaDatos, 'datos.sqlite'), carpetasParaRecuperar())
   const repo = new Repositorio(base)
   const api = crearApi(repo, { ...crearApiArchivos(repo), ...crearApiRespaldos(repo, base) })
+  const laVentana = (): BrowserWindow | undefined => BrowserWindow.getAllWindows()[0]
+  api.ventanaMinimizar = async () => laVentana()?.minimize()
+  api.ventanaAgrandar = async () => {
+    const v = laVentana()
+    if (!v) return false
+    if (v.isMaximized()) v.unmaximize()
+    else v.maximize()
+    return v.isMaximized()
+  }
+  api.ventanaCerrar = async () => laVentana()?.close()
+  api.exportarEstadoMes = crearExportarEstado(() => api.panelHoy())
+  // Indicadores del día: se bajan una vez al día y quedan guardados por si no hay internet.
+  api.indicadores = async () => {
+    const hoy = hoyLocal()
+    const guardado = JSON.parse(repo.ajuste('indicadores') ?? 'null') as Indicadores | null
+    if (guardado?.fecha === hoy) return guardado
+    const nuevos = await bajarIndicadores()
+    if (!nuevos) return guardado
+    const conFecha = { ...nuevos, fecha: hoy }
+    repo.guardarAjuste('indicadores', JSON.stringify(conFecha))
+    return conFecha
+  }
   const ajustes = api.ajustes
   api.ajustes = async () => ({ ...(await ajustes()), carpetaRespaldo: carpetaRespaldos(repo) })
   registrarIpc(api, () => base.guardar())

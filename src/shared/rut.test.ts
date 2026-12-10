@@ -31,3 +31,10 @@ describe('formatearRut', () => {
     expect(formatearRut('7654321k')).toBe('7.654.321-K')
   })
 })
+
+describe('RUT en cero', () => {
+  it('rechaza 0-0 y 00.000.000-0', () => {
+    expect(validarRut('0-0')).toBe(false)
+    expect(validarRut('00.000.000-0')).toBe(false)
+  })
+})

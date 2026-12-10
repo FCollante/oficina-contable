@@ -99,7 +99,7 @@ export function Importar(): React.JSX.Element {
   }
 
   return (
-    <div style={{ maxWidth: 1000 }}>
+    <div className="pagina media">
       <button className="btn secundario chico" onClick={() => navegar({ pagina: 'clientes' })}>
         ← Volver a clientes
       </button>

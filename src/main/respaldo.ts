@@ -14,9 +14,11 @@ export interface Respaldo {
   ruta: string
   /** "YYYY-MM-DD HH:mm" */
   fecha: string
+  /** Copia que se guardó sola justo antes de restaurar otra (para poder deshacer). */
+  antesDeRestaurar: boolean
 }
 
-const PATRON = /^respaldo-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})\.sqlite$/
+const PATRON = /^(respaldo|antes-de-restaurar)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})\.sqlite$/
 const HORAS_ENTRE_RESPALDOS = 20
 
 function sello(d: Date): string {
@@ -33,7 +35,8 @@ export function listarRespaldos(carpeta: string): Respaldo[] {
     .map(({ nombre, m }) => ({
       nombre,
       ruta: join(carpeta, nombre),
-      fecha: `${m![1]}-${m![2]}-${m![3]} ${m![4]}:${m![5]}`
+      fecha: `${m![2]}-${m![3]}-${m![4]} ${m![5]}:${m![6]}`,
+      antesDeRestaurar: m![1] === 'antes-de-restaurar'
     }))
     .sort((a, b) => b.fecha.localeCompare(a.fecha))
 }
@@ -42,7 +45,14 @@ export function respaldar(rutaBase: string, carpeta: string, ahora: Date, maxCop
   mkdirSync(carpeta, { recursive: true })
   const destino = join(carpeta, `respaldo-${sello(ahora)}.sqlite`)
   copyFileSync(rutaBase, destino)
-  for (const viejo of listarRespaldos(carpeta).slice(maxCopias)) unlinkSync(viejo.ruta)
+  const automaticos = listarRespaldos(carpeta).filter((r) => !r.antesDeRestaurar)
+  for (const viejo of automaticos.slice(maxCopias)) {
+    try {
+      unlinkSync(viejo.ruta)
+    } catch {
+      // Si no se puede borrar una copia vieja, el respaldo nuevo igual quedó guardado.
+    }
+  }
   return destino
 }
 
@@ -54,7 +64,7 @@ export function respaldarSiCorresponde(
   maxCopias = 30
 ): string | null {
   if (!existsSync(rutaBase)) return null
-  const ultimo = listarRespaldos(carpeta)[0]
+  const ultimo = listarRespaldos(carpeta).find((r) => !r.antesDeRestaurar)
   if (ultimo) {
     const [f, h] = ultimo.fecha.split(' ')
     const [a, m, d] = f.split('-').map(Number)
@@ -74,7 +84,7 @@ export function respaldarSiCambio(
   maxCopias = 30
 ): string | null {
   if (!existsSync(rutaBase)) return null
-  const ultimo = listarRespaldos(carpeta)[0]
+  const ultimo = listarRespaldos(carpeta).find((r) => !r.antesDeRestaurar)
   if (ultimo && readFileSync(ultimo.ruta).equals(readFileSync(rutaBase))) return null
   return respaldar(rutaBase, carpeta, ahora, maxCopias)
 }

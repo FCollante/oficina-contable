@@ -17,14 +17,20 @@ export interface PanelHoy {
   periodo: string
   periodoAnual: string | null
   filas: FilaPanel[]
+  /** Clientes no archivados (tengan o no tareas este período). */
+  clientesActivos: number
   resumen: { listos: number; total: number }
-  titular: {
-    codigo: CodigoObligacion
-    nombre: string
-    fecha: string
-    diasFaltan: number
-    clientesFaltan: number
-  } | null
+  titular: Vencimiento | null
+  /** Todas las fechas con clientes pendientes, de la más antigua a la más lejana. */
+  vencimientos: Vencimiento[]
+}
+
+export interface Vencimiento {
+  codigo: CodigoObligacion
+  nombre: string
+  fecha: string
+  diasFaltan: number
+  clientesFaltan: number
 }
 
 export interface DatosPanel {
@@ -95,23 +101,26 @@ export function armarPanel(d: DatosPanel): PanelHoy {
       a.cliente.nombre.localeCompare(b.cliente.nombre, 'es')
   )
 
+  const vencimientos = calcularVencimientos(filas, fechaDe, nombres, d.hoy)
   return {
     hoy: d.hoy,
     periodo: d.periodo,
     periodoAnual: d.periodoAnual,
     filas,
+    clientesActivos: d.clientes.filter((c) => !c.archivado).length,
     resumen: { listos: filas.filter((f) => f.estado === 'listo').length, total: filas.length },
-    titular: calcularTitular(filas, fechaDe, nombres, d.hoy)
+    titular: vencimientos.find((v) => v.diasFaltan < 0) ?? vencimientos[0] ?? null,
+    vencimientos
   }
 }
 
-/** Lo más urgente: primero lo vencido sin hacer; si no hay, el próximo vencimiento con clientes pendientes. */
-function calcularTitular(
+/** Fechas con clientes pendientes. El titular es la vencida más antigua o, si no hay, la más cercana. */
+function calcularVencimientos(
   filas: FilaPanel[],
   fechaDe: (t: Tarea) => string | undefined,
   nombres: Map<CodigoObligacion, string>,
   hoy: string
-): PanelHoy['titular'] {
+): Vencimiento[] {
   const grupos = new Map<
     string,
     { codigo: CodigoObligacion; fecha: string; clientes: Set<number> }
@@ -125,14 +134,13 @@ function calcularTitular(
       g.clientes.add(f.cliente.id)
       grupos.set(clave, g)
     }
-  const candidatos = [...grupos.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))
-  if (candidatos.length === 0) return null
-  const elegido = candidatos.find((c) => c.fecha < hoy) ?? candidatos[0]
-  return {
-    codigo: elegido.codigo,
-    nombre: nombres.get(elegido.codigo) ?? elegido.codigo,
-    fecha: elegido.fecha,
-    diasFaltan: diasEntre(hoy, elegido.fecha),
-    clientesFaltan: elegido.clientes.size
-  }
+  return [...grupos.values()]
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.codigo.localeCompare(b.codigo))
+    .map((g) => ({
+      codigo: g.codigo,
+      nombre: nombres.get(g.codigo) ?? g.codigo,
+      fecha: g.fecha,
+      diasFaltan: diasEntre(hoy, g.fecha),
+      clientesFaltan: g.clientes.size
+    }))
 }

@@ -1,3 +1,4 @@
+import '@fontsource-variable/figtree/wght.css'
 import './estilos.css'
 
 import { StrictMode } from 'react'

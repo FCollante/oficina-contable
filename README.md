@@ -17,23 +17,26 @@ Las versiones nuevas se instalan solas: el programa las descarga mientras lo usa
 
 ## Qué hace hoy
 
-- **Hoy**: cuánto falta para el próximo vencimiento (F29, Previred, Libro de Remuneraciones, Declaraciones Juradas, F22), cuántos clientes faltan y qué paso le queda a cada uno.
-- **Clientes**: ficha de cada cliente con sus datos, servicios, contacto y claves (SII, Previred, etc.) guardadas con candado.
-- **Importar desde Excel**: trae todos los clientes de una vez desde una planilla.
+- **Hoy**: cuánto falta para el próximo vencimiento (F29, Previred, Libro de Remuneraciones, Declaraciones Juradas, F22), cuántos clientes faltan y qué paso le queda a cada uno. Incluye tus recordatorios propios y deja guardar el estado del mes en Excel.
+- **Calendario**: el mes completo con los vencimientos, los feriados y tus recordatorios.
+- **Clientes**: ficha de cada cliente con sus datos, servicios, contacto y claves (SII, Previred, etc.) guardadas con candado. Desde la ficha se abre WhatsApp o el correo con un mensaje listo (pedir documentos, avisar el F29, cobrar el honorario).
+- **Cobranza**: los honorarios de cada mes, quién pagó, quién debe y cuánto se arrastra de meses anteriores.
+- **Herramientas**: calculadora de IVA y de boleta de honorarios, UF, UTM, dólar y euro del día, y accesos directos al SII, Previred, Dirección del Trabajo y Tesorería.
+- **Importar desde Excel**: trae todos los clientes de una vez desde una planilla (.xlsx o .csv).
 - **Ajustes**: fechas de vencimiento, feriados, pasos de cada servicio y respaldos.
+- **Buscador**: desde cualquier pantalla, con Ctrl+K, se encuentra un cliente por nombre o RUT.
 
 ## Tus datos
 
-- Todo queda **solo en tu computador**. Nada se sube a internet.
+- Todo queda **solo en tu computador**. Nada de tus clientes se sube a internet. Lo único que el programa baja de internet son los valores del día (UF, UTM, dólar) y las versiones nuevas.
 - Las claves de los clientes se guardan cifradas con tu usuario de Windows.
-- Cada día se guarda una copia de respaldo (por defecto en `Documentos\Oficina Contable - Respaldos`). Desde **Ajustes** puedes elegir otra carpeta, por ejemplo una de OneDrive.
+- Cada día, y al cerrar el programa si hubo cambios, se guarda una copia de respaldo (por defecto en `Documentos\Oficina Contable - Respaldos`). Desde **Ajustes** puedes elegir otra carpeta, por ejemplo una de OneDrive.
 
 ## Próximamente
 
 1. Bajar automáticamente del SII las compras y ventas, la propuesta del F29, las boletas de honorarios y las notificaciones de todos los clientes.
 2. Asistente de balances.
-3. Mensajes a clientes por WhatsApp o correo y control de cobranza.
-4. Remuneraciones, Declaraciones Juradas y Operación Renta.
+3. Remuneraciones, Declaraciones Juradas y Operación Renta.
 
 ---
 

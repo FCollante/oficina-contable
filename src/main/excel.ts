@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import ExcelJS from 'exceljs'
 import { readFile, writeFile } from 'fs/promises'
-import { CAMPOS, NOMBRE_CAMPO } from '../shared/importar'
+import { CAMPOS, NOMBRE_CAMPO, NOMBRE_EJEMPLO_PLANTILLA } from '../shared/importar'
 import { clienteVacio, type ClienteNuevo } from '../shared/tipos'
 import { ErrorUsuaria } from './errores'
 
@@ -46,7 +46,7 @@ export async function generarPlantilla(ruta: string): Promise<void> {
   const hoja = libro.addWorksheet('Clientes')
   hoja.addRow(CAMPOS.map((c) => NOMBRE_CAMPO[c]))
   hoja.addRow([
-    'Ferretería Ejemplo SpA',
+    NOMBRE_EJEMPLO_PLANTILLA,
     '76.086.428-5',
     'Empresa',
     'Pro Pyme General (14 D N°3)',
@@ -56,7 +56,7 @@ export async function generarPlantilla(ruta: string): Promise<void> {
     'Juan Pérez',
     85000,
     3,
-    'Borra esta fila de ejemplo'
+    'Fila de ejemplo: puedes dejarla, no se importa'
   ])
   hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
   hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } }
@@ -95,8 +95,9 @@ export async function leerCartera(ruta: string): Promise<ClienteNuevo[]> {
 /** CSV: detecta UTF-8 o ANSI (windows-1252, como lo guarda Excel en Chile) y el separador (; , o tabulación). */
 export function leerCsv(bytes: Buffer): ExcelLeido {
   let texto = new TextDecoder('utf-8').decode(bytes)
-  if (texto.includes('�')) texto = new TextDecoder('windows-1252').decode(bytes)
-  texto = texto.replace(/^﻿/, '')
+  if (texto.includes(String.fromCharCode(0xfffd)))
+    texto = new TextDecoder('windows-1252').decode(bytes)
+  if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1)
   const primera = texto.split(/\r?\n/)[0] ?? ''
   const separador = [';', ',', '\t'].reduce((a, b) =>
     primera.split(b).length > primera.split(a).length ? b : a
@@ -137,4 +138,39 @@ export function leerCsv(bytes: Buffer): ExcelLeido {
       .filter((f) => f.some((c) => c.trim() !== ''))
       .map((f) => Array.from({ length: ancho }, (_, i) => (f[i] ?? '').trim()))
   }
+}
+
+export interface FilaEstadoMes {
+  cliente: string
+  rut: string
+  estado: string
+  hechos: number
+  total: number
+  proximo: string
+  pendientes: string
+}
+
+/** Excel con el estado del mes de cada cliente, para imprimir o compartir. */
+export async function escribirEstadoMes(
+  ruta: string,
+  periodo: string,
+  filas: FilaEstadoMes[]
+): Promise<void> {
+  const libro = new ExcelJS.Workbook()
+  const hoja = libro.addWorksheet(periodo.slice(0, 31))
+  hoja.addRow([
+    'Cliente',
+    'RUT',
+    'Estado',
+    'Pasos hechos',
+    'Próximo vencimiento',
+    'Pasos pendientes'
+  ])
+  for (const f of filas)
+    hoja.addRow([f.cliente, f.rut, f.estado, `${f.hechos} de ${f.total}`, f.proximo, f.pendientes])
+  hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF12403C' } }
+  ;[34, 16, 14, 14, 40, 70].forEach((ancho, i) => (hoja.getColumn(i + 1).width = ancho))
+  hoja.views = [{ state: 'frozen', ySplit: 1 }]
+  await libro.xlsx.writeFile(ruta)
 }

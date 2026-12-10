@@ -4,11 +4,59 @@ import type { Api } from '../shared/api'
 import { mezclarCartera } from '../shared/importar'
 import { validarRut } from '../shared/rut'
 import type { Repositorio } from './db/repositorio'
-import { escribirCartera, generarPlantilla, leerCartera, leerExcel } from './excel'
+import {
+  escribirCartera,
+  escribirEstadoMes,
+  generarPlantilla,
+  leerCartera,
+  leerExcel
+} from './excel'
+import type { PanelHoy } from '../shared/panel'
+import { nombrePeriodo } from '../shared/fechas'
+import { NOMBRE_ESTADO } from '../shared/tipos'
 import { ErrorUsuaria } from './errores'
 
 function ventana(): BrowserWindow | undefined {
   return BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+}
+
+const fechaCorta = (f: string): string => f.split('-').reverse().join('-')
+
+/** Guarda en Excel el estado del mes que muestra la pantalla Hoy. */
+export function crearExportarEstado(panelHoy: () => Promise<PanelHoy>): Api['exportarEstadoMes'] {
+  return async () => {
+    const panel = await panelHoy()
+    const periodo = nombrePeriodo(panel.periodo)
+    const r = await dialog.showSaveDialog(ventana()!, {
+      title: 'Guardar estado del mes',
+      defaultPath: join(app.getPath('documents'), `Estado ${periodo}.xlsx`),
+      filters: [{ name: 'Excel', extensions: ['xlsx'] }]
+    })
+    if (r.canceled || !r.filePath) return false
+    try {
+      await escribirEstadoMes(
+        r.filePath,
+        periodo,
+        panel.filas.map((f) => ({
+          cliente: f.cliente.nombre,
+          rut: f.cliente.rut,
+          estado: NOMBRE_ESTADO[f.estado],
+          hechos: f.total - f.pendientes,
+          total: f.total,
+          proximo: f.proximo ? `${f.proximo.nombre}: ${fechaCorta(f.proximo.fecha)}` : '',
+          pendientes: f.tareas
+            .filter((t) => !t.hechoEn)
+            .map((t) => t.nombre)
+            .join('; ')
+        }))
+      )
+    } catch {
+      throw new ErrorUsuaria(
+        'No pude guardar el Excel. Si tienes abierto un archivo con ese nombre, ciérralo y prueba de nuevo.'
+      )
+    }
+    return true
+  }
 }
 
 /** Partes de la API que abren cuadros de Windows para elegir o guardar archivos. */
