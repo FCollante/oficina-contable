@@ -82,13 +82,16 @@ export function Ajustes(): React.JSX.Element {
     )
   }
 
-  const anioActual = String(new Date().getFullYear())
-  const feriadosProximos = feriados.filter((f) => f.fecha >= anioActual)
+  const d = new Date()
+  const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const feriadosProximos = feriados.filter((f) => f.fecha >= hoy)
 
   return (
-    <div style={{ maxWidth: 980 }}>
-      <h1>Ajustes</h1>
-      <Mensaje />
+    <div className="pagina mosaico">
+      <div className="ancho-completo">
+        <h1>Ajustes</h1>
+        <Mensaje />
+      </div>
 
       <div className="tarjeta">
         <h2 style={{ marginTop: 0 }}>Tu nombre</h2>

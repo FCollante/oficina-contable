@@ -5,7 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import { abrirBase } from './db/conexion'
 import { Repositorio } from './db/repositorio'
 import { crearApi, registrarIpc } from './ipc'
-import { crearApiArchivos } from './archivos'
+import { crearApiArchivos, crearExportarEstado } from './archivos'
 import {
   crearApiRespaldos,
   iniciarRespaldoAutomatico,
@@ -24,6 +24,10 @@ function crearVentana(): void {
     show: false,
     title: 'Oficina Contable',
     autoHideMenuBar: true,
+    // Barra de arriba propia: Windows solo dibuja los botones de minimizar, agrandar y cerrar.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#f1f4f0', symbolColor: '#12403c', height: 56 },
+    backgroundColor: '#f1f4f0',
     icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -74,6 +78,7 @@ async function iniciar(): Promise<void> {
   const base = await abrirBase(join(carpetaDatos, 'datos.sqlite'), carpetasParaRecuperar())
   const repo = new Repositorio(base)
   const api = crearApi(repo, { ...crearApiArchivos(repo), ...crearApiRespaldos(repo, base) })
+  api.exportarEstadoMes = crearExportarEstado(() => api.panelHoy())
   const ajustes = api.ajustes
   api.ajustes = async () => ({ ...(await ajustes()), carpetaRespaldo: carpetaRespaldos(repo) })
   registrarIpc(api, () => base.guardar())

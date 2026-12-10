@@ -82,6 +82,16 @@ const MIGRACIONES: ((db: Database) => void)[] = [
         p.nombre,
         p.obligacion
       ])
+  },
+  (db) => {
+    db.run(`
+      CREATE TABLE recordatorios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        texto TEXT NOT NULL,
+        fecha TEXT,
+        hecho_en TEXT
+      );
+    `)
   }
 ]
 

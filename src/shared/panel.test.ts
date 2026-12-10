@@ -163,3 +163,27 @@ describe('clientesActivos', () => {
     expect(p.clientesActivos).toBe(2)
   })
 })
+
+describe('vencimientos del panel', () => {
+  it('lista cada fecha pendiente con cuántos clientes faltan, ordenada', () => {
+    const clientes = [cliente(1, 'A'), cliente(2, 'B')]
+    const tareas = [
+      tarea(1, { periodo: '2026-11', obligacion: 'F29' }),
+      tarea(2, { periodo: '2026-11', obligacion: 'F29' }),
+      tarea(2, { periodo: '2026-11', obligacion: 'PREVIRED' })
+    ]
+    const p = armarPanel({
+      clientes,
+      tareas,
+      reglas,
+      feriados,
+      hoy: '2026-12-09',
+      periodo: '2026-11',
+      periodoAnual: null
+    })
+    expect(p.vencimientos.map((v) => [v.codigo, v.fecha, v.clientesFaltan])).toEqual([
+      ['PREVIRED', '2026-12-14', 1],
+      ['F29', '2026-12-21', 2]
+    ])
+  })
+})

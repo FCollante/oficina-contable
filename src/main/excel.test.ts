@@ -83,3 +83,38 @@ describe('CSV', () => {
     expect(r.filas).toEqual([['Ñandú SpA', '76.086.428-5']])
   })
 })
+
+describe('escribirEstadoMes', () => {
+  it('escribe una fila por cliente con su estado y pasos', async () => {
+    const { escribirEstadoMes } = await import('./excel')
+    const ruta = join(carpeta, 'estado.xlsx')
+    await escribirEstadoMes(ruta, 'noviembre 2026', [
+      {
+        cliente: 'Bodega Sur',
+        rut: '76.086.428-5',
+        estado: 'Atrasado',
+        hechos: 1,
+        total: 4,
+        proximo: 'F29: 21-12-2026',
+        pendientes: 'F29 declarado; F29 pagado'
+      }
+    ])
+    const r = await leerExcel(ruta)
+    expect(r.encabezados).toEqual([
+      'Cliente',
+      'RUT',
+      'Estado',
+      'Pasos hechos',
+      'Próximo vencimiento',
+      'Pasos pendientes'
+    ])
+    expect(r.filas[0]).toEqual([
+      'Bodega Sur',
+      '76.086.428-5',
+      'Atrasado',
+      '1 de 4',
+      'F29: 21-12-2026',
+      'F29 declarado; F29 pagado'
+    ])
+  })
+})

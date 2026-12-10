@@ -26,9 +26,9 @@ export function ListaTareas({
       {[...grupos.entries()].map(([clave, lista]) => {
         const [servicio, periodo] = clave.split('|')
         return (
-          <div key={clave} style={{ marginBottom: 14 }}>
-            <div style={{ fontWeight: 700, color: 'var(--azul)', marginBottom: 4 }}>
-              {NOMBRE_SERVICIO[servicio as Servicio]} — {nombrePeriodo(periodo)}
+          <div key={clave} className="grupo-tareas">
+            <div className="titulo">
+              {NOMBRE_SERVICIO[servicio as Servicio]}, {nombrePeriodo(periodo)}
             </div>
             {lista.map((t) => (
               <label key={t.id} className={`casilla ${t.hechoEn ? 'hecha' : ''}`}>

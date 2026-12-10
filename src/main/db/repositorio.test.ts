@@ -167,3 +167,15 @@ describe('asegurarFeriados', () => {
     expect(repo.feriados().some((f) => f.fecha === '2027-12-25')).toBe(false)
   })
 })
+
+describe('recordatorios', () => {
+  it('se guardan, se marcan como hechos y se borran', () => {
+    const id = repo.guardarRecordatorio({ texto: 'Llamar a la notaría', fecha: '2026-12-15' })
+    repo.guardarRecordatorio({ texto: 'Sin fecha', fecha: null })
+    expect(repo.recordatorios().map((r) => r.texto)).toEqual(['Llamar a la notaría', 'Sin fecha'])
+    repo.marcarRecordatorio(id, true)
+    expect(repo.recordatorios().find((r) => r.id === id)?.hechoEn).not.toBeNull()
+    repo.borrarRecordatorio(id)
+    expect(repo.recordatorios()).toHaveLength(1)
+  })
+})

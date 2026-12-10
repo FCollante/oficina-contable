@@ -12,7 +12,8 @@ import type {
   Regla,
   Servicio,
   Tarea,
-  TipoCliente
+  TipoCliente,
+  Recordatorio
 } from '../../shared/tipos'
 
 type Fila = Record<string, SqlValue>
@@ -322,6 +323,37 @@ export class Repositorio {
        ORDER BY t.cliente_id, t.periodo, t.servicio, t.orden`,
       periodosActuales
     ).map(aTarea)
+  }
+
+  // ---------- Recordatorios ----------
+
+  /** Pendientes primero (por fecha, los sin fecha al final) y después los hechos. */
+  recordatorios(): Recordatorio[] {
+    return this.consultar(
+      `SELECT * FROM recordatorios
+       ORDER BY hecho_en IS NOT NULL, fecha IS NULL, fecha, id`
+    ).map((f) => ({
+      id: Number(f.id),
+      texto: String(f.texto),
+      fecha: f.fecha === null ? null : String(f.fecha),
+      hechoEn: f.hecho_en === null ? null : String(f.hecho_en)
+    }))
+  }
+
+  guardarRecordatorio(r: { texto: string; fecha: string | null }): number {
+    this.ejecutar('INSERT INTO recordatorios (texto, fecha) VALUES (?, ?)', [r.texto, r.fecha])
+    return this.ultimoId()
+  }
+
+  marcarRecordatorio(id: number, hecho: boolean): void {
+    this.ejecutar('UPDATE recordatorios SET hecho_en = ? WHERE id = ?', [
+      hecho ? new Date().toISOString().slice(0, 10) : null,
+      id
+    ])
+  }
+
+  borrarRecordatorio(id: number): void {
+    this.ejecutar('DELETE FROM recordatorios WHERE id = ?', [id])
   }
 
   marcarTarea(id: number, hecho: boolean, quien: string): void {

@@ -19,7 +19,7 @@ async function abrir() {
 let { app, w } = await abrir()
 await w.click('.menu button:has-text("Clientes")')
 await w.click('text=+ Agregar cliente')
-await w.fill('input >> nth=0', 'Cliente de Prueba')
+await w.fill('.campo input >> nth=0', 'Cliente de Prueba')
 await w.click('text=Guardar cliente')
 await w.waitForSelector('text=Tareas de este mes')
 await app.close()

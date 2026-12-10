@@ -1,6 +1,6 @@
 import type { Feriado } from './feriados'
 import type { PanelHoy } from './panel'
-import type { Cliente, ClienteNuevo, PasoPlantilla, Regla, Tarea } from './tipos'
+import type { Cliente, ClienteNuevo, PasoPlantilla, Recordatorio, Regla, Tarea } from './tipos'
 
 export interface ClaveResumen {
   id: number
@@ -72,6 +72,13 @@ export interface Api {
   restaurarRespaldo(ruta: string): Promise<void>
   elegirCarpetaRespaldo(): Promise<string | null>
   abrirCarpetaRespaldos(): Promise<void>
+
+  recordatorios(): Promise<Recordatorio[]>
+  guardarRecordatorio(r: { texto: string; fecha: string | null }): Promise<void>
+  marcarRecordatorio(id: number, hecho: boolean): Promise<void>
+  borrarRecordatorio(id: number): Promise<void>
+  /** Guarda un Excel con el estado del mes de cada cliente. false si cancela. */
+  exportarEstadoMes(): Promise<boolean>
 }
 
 export const METODOS_API: (keyof Api)[] = [
@@ -105,7 +112,12 @@ export const METODOS_API: (keyof Api)[] = [
   'respaldarAhora',
   'restaurarRespaldo',
   'elegirCarpetaRespaldo',
-  'abrirCarpetaRespaldos'
+  'abrirCarpetaRespaldos',
+  'recordatorios',
+  'guardarRecordatorio',
+  'marcarRecordatorio',
+  'borrarRecordatorio',
+  'exportarEstadoMes'
 ]
 
 /** Respuesta que viaja por IPC: así los errores llegan con su mensaje limpio. */

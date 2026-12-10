@@ -79,3 +79,13 @@ describe('guardarRegla valida mes y día', () => {
     ).rejects.toThrow('abril')
   })
 })
+
+describe('recordatorios por la API', () => {
+  it('no acepta un recordatorio vacío y guarda uno con texto', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const api = crearApi(repo)
+    await expect(api.guardarRecordatorio({ texto: '  ', fecha: null })).rejects.toThrow('Escribe')
+    await api.guardarRecordatorio({ texto: ' Llamar al banco ', fecha: '2026-12-15' })
+    expect((await api.recordatorios())[0].texto).toBe('Llamar al banco')
+  })
+})

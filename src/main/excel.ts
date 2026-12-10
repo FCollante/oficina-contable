@@ -138,3 +138,38 @@ export function leerCsv(bytes: Buffer): ExcelLeido {
       .map((f) => Array.from({ length: ancho }, (_, i) => (f[i] ?? '').trim()))
   }
 }
+
+export interface FilaEstadoMes {
+  cliente: string
+  rut: string
+  estado: string
+  hechos: number
+  total: number
+  proximo: string
+  pendientes: string
+}
+
+/** Excel con el estado del mes de cada cliente, para imprimir o compartir. */
+export async function escribirEstadoMes(
+  ruta: string,
+  periodo: string,
+  filas: FilaEstadoMes[]
+): Promise<void> {
+  const libro = new ExcelJS.Workbook()
+  const hoja = libro.addWorksheet(periodo.slice(0, 31))
+  hoja.addRow([
+    'Cliente',
+    'RUT',
+    'Estado',
+    'Pasos hechos',
+    'Próximo vencimiento',
+    'Pasos pendientes'
+  ])
+  for (const f of filas)
+    hoja.addRow([f.cliente, f.rut, f.estado, `${f.hechos} de ${f.total}`, f.proximo, f.pendientes])
+  hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF12403C' } }
+  ;[34, 16, 14, 14, 40, 70].forEach((ancho, i) => (hoja.getColumn(i + 1).width = ancho))
+  hoja.views = [{ state: 'frozen', ySplit: 1 }]
+  await libro.xlsx.writeFile(ruta)
+}

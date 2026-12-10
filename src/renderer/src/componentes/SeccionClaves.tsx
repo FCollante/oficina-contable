@@ -92,7 +92,7 @@ export function SeccionClaves({
   }
 
   return (
-    <div className="tarjeta" style={{ marginTop: 20 }}>
+    <div className="tarjeta">
       <h2 style={{ marginTop: 0 }}>Claves del cliente</h2>
       <p className="ayuda">
         Las claves quedan guardadas con candado en este computador. Solo se pueden ver entrando a
@@ -104,8 +104,8 @@ export function SeccionClaves({
         <table className="tabla" style={{ marginBottom: 16 }}>
           <thead>
             <tr>
-              <th>Para qué es</th>
-              <th>Usuario o RUT</th>
+              <th>Para qué</th>
+              <th>Usuario</th>
               <th>Clave</th>
               <th></th>
             </tr>

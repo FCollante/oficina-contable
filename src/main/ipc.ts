@@ -142,6 +142,15 @@ export function crearApi(
     restaurarRespaldo: noDisponible,
     elegirCarpetaRespaldo: noDisponible,
     abrirCarpetaRespaldos: noDisponible,
+    exportarEstadoMes: noDisponible,
+    recordatorios: async () => repo.recordatorios(),
+    guardarRecordatorio: async (r) => {
+      const texto = r.texto.trim()
+      if (!texto) throw new ErrorUsuaria('Escribe qué quieres recordar.')
+      repo.guardarRecordatorio({ texto, fecha: r.fecha || null })
+    },
+    marcarRecordatorio: async (id, hecho) => repo.marcarRecordatorio(id, hecho),
+    borrarRecordatorio: async (id) => repo.borrarRecordatorio(id),
     ...extra
   }
   return api
