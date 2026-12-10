@@ -1,3 +1,4 @@
+import { SeccionBloqueo } from '../componentes/Bloqueo'
 import { useEffect, useState } from 'react'
 import type { Feriado } from '../../../shared/feriados'
 import {
@@ -25,7 +26,7 @@ const MESES = [
 
 type Respaldo = { nombre: string; ruta: string; fecha: string; antesDeRestaurar: boolean }
 
-export function Ajustes(): React.JSX.Element {
+export function Ajustes({ onBloqueo }: { onBloqueo: () => void }): React.JSX.Element {
   const [nombre, setNombre] = useState('')
   const [carpeta, setCarpeta] = useState('')
   const [respaldos, setRespaldos] = useState<Respaldo[]>([])
@@ -50,6 +51,7 @@ export function Ajustes(): React.JSX.Element {
     setVersion((v) => v + 1)
   }
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial: los datos llegan después, no en el mismo render
     cargar()
   }, [])
 
@@ -113,6 +115,8 @@ export function Ajustes(): React.JSX.Element {
           </button>
         </div>
       </div>
+
+      <SeccionBloqueo onCambio={onBloqueo} />
 
       <div className="tarjeta">
         <h2 style={{ marginTop: 0 }}>Respaldos</h2>

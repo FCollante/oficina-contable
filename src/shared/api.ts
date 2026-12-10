@@ -37,6 +37,14 @@ export interface Cobranza {
   deudaAnterior: number
 }
 
+/** Un mes (o año, para lo anual) en la historia de un cliente. */
+export interface MesHistorial {
+  periodo: string
+  hechos: number
+  total: number
+  cobro: { monto: number; pagadoEn: string | null } | null
+}
+
 export interface Indicadores {
   uf: number
   utm: number
@@ -114,6 +122,21 @@ export interface Api {
   /** UF, UTM, dólar y euro. null si no hay internet y nunca se bajaron. */
   indicadores(): Promise<Indicadores | null>
 
+  /** Meses trabajados y pagos de un cliente, del más nuevo al más antiguo. */
+  historialCliente(clienteId: number): Promise<MesHistorial[]>
+  /** Sube (o baja) el honorario de todos los clientes activos. Devuelve cuántos cambió. */
+  reajustarHonorarios(porcentaje: number): Promise<number>
+  /** Guarda un Excel con la cobranza del mes. false si cancela. */
+  exportarCobranza(periodo: string): Promise<boolean>
+  /** Abre (y crea si falta) la carpeta de documentos del cliente. */
+  abrirCarpetaCliente(clienteId: number): Promise<void>
+
+  estadoBloqueo(): Promise<{ activo: boolean; bloqueado: boolean }>
+  desbloquear(clave: string): Promise<boolean>
+  /** nueva = null quita la clave. */
+  definirBloqueo(actual: string, nueva: string | null): Promise<void>
+  bloquearAhora(): Promise<void>
+
   ventanaMinimizar(): Promise<void>
   /** Agranda o achica la ventana. Devuelve true si quedó agrandada. */
   ventanaAgrandar(): Promise<boolean>
@@ -161,6 +184,14 @@ export const METODOS_API: (keyof Api)[] = [
   'marcarCobro',
   'saldarDeuda',
   'indicadores',
+  'historialCliente',
+  'reajustarHonorarios',
+  'exportarCobranza',
+  'abrirCarpetaCliente',
+  'estadoBloqueo',
+  'desbloquear',
+  'definirBloqueo',
+  'bloquearAhora',
   'ventanaMinimizar',
   'ventanaAgrandar',
   'ventanaCerrar'

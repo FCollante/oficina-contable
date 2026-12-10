@@ -1,11 +1,14 @@
-import { app, dialog, BrowserWindow } from 'electron'
+import { app, dialog, shell, BrowserWindow } from 'electron'
+import { existsSync, mkdirSync } from 'fs'
 import { basename, join } from 'path'
 import type { Api } from '../shared/api'
 import { mezclarCartera } from '../shared/importar'
 import { validarRut } from '../shared/rut'
 import type { Repositorio } from './db/repositorio'
+import { nombreCarpetaCliente } from '../shared/carpetas'
 import {
   escribirCartera,
+  escribirCobranza,
   escribirEstadoMes,
   generarPlantilla,
   leerCartera,
@@ -59,9 +62,49 @@ export function crearExportarEstado(panelHoy: () => Promise<PanelHoy>): Api['exp
   }
 }
 
+/** Guarda en Excel la cobranza de un mes. */
+export function crearExportarCobranza(cobranza: Api['cobranza']): Api['exportarCobranza'] {
+  return async (periodo) => {
+    const datos = await cobranza(periodo)
+    const nombre = nombrePeriodo(periodo)
+    const r = await dialog.showSaveDialog(ventana()!, {
+      title: 'Guardar cobranza del mes',
+      defaultPath: join(app.getPath('documents'), `Cobranza ${nombre}.xlsx`),
+      filters: [{ name: 'Excel', extensions: ['xlsx'] }]
+    })
+    if (r.canceled || !r.filePath) return false
+    try {
+      await escribirCobranza(r.filePath, nombre, datos.filas)
+    } catch {
+      throw new ErrorUsuaria(
+        'No pude guardar el Excel. Si tienes abierto un archivo con ese nombre, ciérralo y prueba de nuevo.'
+      )
+    }
+    return true
+  }
+}
+
 /** Partes de la API que abren cuadros de Windows para elegir o guardar archivos. */
 export function crearApiArchivos(repo: Repositorio): Partial<Api> {
   return {
+    abrirCarpetaCliente: async (clienteId) => {
+      const cliente = repo.obtenerCliente(clienteId)
+      if (!cliente) throw new ErrorUsuaria('Ese cliente ya no existe.')
+      // La carpeta se recuerda: si después se cambia el nombre del cliente, sigue siendo la misma.
+      const clave = `carpetaCliente:${clienteId}`
+      let carpeta = repo.ajuste(clave)
+      if (!carpeta || !existsSync(carpeta)) {
+        carpeta = join(
+          app.getPath('documents'),
+          'Oficina Contable - Clientes',
+          nombreCarpetaCliente(cliente.nombre, cliente.rut)
+        )
+        mkdirSync(carpeta, { recursive: true })
+        repo.guardarAjuste(clave, carpeta)
+      }
+      const error = await shell.openPath(carpeta)
+      if (error) throw new ErrorUsuaria('No pude abrir la carpeta del cliente.')
+    },
     elegirExcel: async () => {
       const r = await dialog.showOpenDialog(ventana()!, {
         title: 'Elige el Excel con tus clientes',

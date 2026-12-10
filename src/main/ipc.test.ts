@@ -112,3 +112,41 @@ describe('cobranza por la API', () => {
     expect((await api.cobranza('2026-10')).filas).toHaveLength(0)
   })
 })
+
+describe('historial del cliente', () => {
+  it('resume cada mes: pasos hechos y si pagó el honorario', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const id = repo.guardarCliente({ ...clienteVacio(), nombre: 'A', honorario: 60000 })
+    const api = crearApi(repo, {}, () => '2026-12-09')
+    const panel = await api.panelHoy()
+    await api.marcarTarea(panel.filas[0].tareas[0].id, true)
+    await api.cobranza('2026-12')
+    await api.marcarCobro(id, '2026-12', true)
+    const h = await api.historialCliente(id)
+    const nov = h.find((m) => m.periodo === '2026-11')
+    expect(nov?.hechos).toBe(1)
+    expect(nov?.total).toBe(panel.filas[0].total)
+    expect(nov?.cobro).toBeNull()
+    const dic = h.find((m) => m.periodo === '2026-12')
+    expect(dic?.cobro).toEqual({ monto: 60000, pagadoEn: '2026-12-09' })
+    expect(h[0].periodo).toBe('2026-12')
+  })
+})
+
+describe('reajuste de honorarios', () => {
+  it('sube todos los honorarios y redondea a la centena', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const a = repo.guardarCliente({ ...clienteVacio(), nombre: 'A', honorario: 61250 })
+    const b = repo.guardarCliente({ ...clienteVacio(), nombre: 'B', honorario: 0 })
+    const api = crearApi(repo)
+    expect(await api.reajustarHonorarios(4.5)).toBe(1)
+    expect(repo.obtenerCliente(a)?.honorario).toBe(64000)
+    expect(repo.obtenerCliente(b)?.honorario).toBe(0)
+  })
+  it('rechaza porcentajes absurdos', async () => {
+    const api = crearApi(new Repositorio(await abrirBase(null)))
+    await expect(api.reajustarHonorarios(0)).rejects.toThrow('porcentaje')
+    await expect(api.reajustarHonorarios(150)).rejects.toThrow('porcentaje')
+    await expect(api.reajustarHonorarios(NaN)).rejects.toThrow('porcentaje')
+  })
+})

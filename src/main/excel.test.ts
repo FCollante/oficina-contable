@@ -118,3 +118,28 @@ describe('escribirEstadoMes', () => {
     ])
   })
 })
+
+describe('escribirCobranza', () => {
+  it('guarda una fila por cliente con totales al final', async () => {
+    const { escribirCobranza } = await import('./excel')
+    const { mkdtempSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    const ExcelJS = (await import('exceljs')).default
+    const ruta = join(mkdtempSync(join(tmpdir(), 'cob-')), 'c.xlsx')
+    await escribirCobranza(ruta, 'diciembre 2026', [
+      { nombre: 'A', rut: '1-9', monto: 60000, pagadoEn: '2026-12-09', deudaAnterior: 0 },
+      { nombre: 'B', rut: '', monto: 40000, pagadoEn: null, deudaAnterior: 80000 }
+    ])
+    const libro = new ExcelJS.Workbook()
+    await libro.xlsx.readFile(ruta)
+    const hoja = libro.worksheets[0]
+    expect(hoja.getRow(2).getCell(1).value).toBe('A')
+    expect(hoja.getRow(2).getCell(4).value).toBe('Pagado el 09-12-2026')
+    expect(hoja.getRow(3).getCell(4).value).toBe('Sin pagar')
+    expect(hoja.getRow(3).getCell(6).value).toBe(120000)
+    expect(hoja.getRow(5).getCell(1).value).toBe('Total')
+    expect(hoja.getRow(5).getCell(3).value).toBe(100000)
+    expect(hoja.getRow(5).getCell(6).value).toBe(120000)
+  })
+})

@@ -28,5 +28,15 @@ export default defineConfig(
       ...eslintPluginReactRefresh.configs.vite.rules
     }
   },
+  {
+    // Guiones de prueba en JavaScript: no llevan tipos.
+    files: ['scripts/**/*.mjs'],
+    rules: { '@typescript-eslint/explicit-function-return-type': 'off' }
+  },
+  {
+    // Piezas chicas compartidas (componentes y funciones juntas a propósito).
+    files: ['src/renderer/src/componentes/comunes.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' }
+  },
   eslintConfigPrettier
 )

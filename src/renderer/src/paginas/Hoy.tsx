@@ -254,6 +254,7 @@ export function Hoy(): React.JSX.Element {
       clearInterval(reloj)
       window.removeEventListener('focus', cargar)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se carga al entrar; la función se crea de nuevo en cada render
   }, [])
 
   const marcar = async (t: Tarea, hecho: boolean): Promise<void> => {

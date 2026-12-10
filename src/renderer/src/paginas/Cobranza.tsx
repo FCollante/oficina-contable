@@ -3,7 +3,7 @@ import type { Cobranza as DatosCobranza } from '../../../shared/api'
 import { nombrePeriodo } from '../../../shared/fechas'
 import type { Cobro } from '../../../shared/tipos'
 import { useNavegar } from '../navegacion'
-import { pesos, textoError, useMensaje } from '../componentes/comunes'
+import { Modal, pesos, textoError, useMensaje } from '../componentes/comunes'
 
 function mesActual(): string {
   const d = new Date()
@@ -24,6 +24,7 @@ export function Cobranza(): React.JSX.Element {
   const [periodo, setPeriodo] = useState(mesActual())
   const [datos, setDatos] = useState<DatosCobranza | null>(null)
   const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [reajuste, setReajuste] = useState<string | null>(null)
   const [, mostrar, Mensaje] = useMensaje()
 
   const cargar = (p = periodo): void => {
@@ -32,6 +33,7 @@ export function Cobranza(): React.JSX.Element {
       .then(setDatos)
       .catch((e) => mostrar({ tipo: 'error', texto: textoError(e) }))
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- se carga al entrar; la función se crea de nuevo en cada render
   useEffect(() => cargar(periodo), [periodo])
 
   const hacer = (fn: () => Promise<unknown>): void => {
@@ -125,7 +127,7 @@ export function Cobranza(): React.JSX.Element {
           </div>
 
           <div className="barra-herramientas">
-            <div className="filtros">
+            <div className="filtros" style={{ flex: 1 }}>
               {(
                 [
                   ['todos', `Todos (${datos.filas.length})`],
@@ -142,6 +144,24 @@ export function Cobranza(): React.JSX.Element {
                 </button>
               ))}
             </div>
+            <button
+              className="btn secundario chico"
+              onClick={() =>
+                window.api
+                  .exportarCobranza(periodo)
+                  .then(
+                    (ok) => ok && mostrar({ tipo: 'exito', texto: 'Cobranza guardada en Excel.' })
+                  )
+                  .catch((e) => mostrar({ tipo: 'error', texto: textoError(e) }))
+              }
+            >
+              Guardar en Excel
+            </button>
+            {esActual && (
+              <button className="btn secundario chico" onClick={() => setReajuste('')}>
+                Reajustar honorarios
+              </button>
+            )}
           </div>
 
           <div className="tarjeta sin-relleno lista">
@@ -200,6 +220,57 @@ export function Cobranza(): React.JSX.Element {
             ))}
           </div>
         </>
+      )}
+
+      {reajuste !== null && (
+        <Modal titulo="Reajustar honorarios" onCerrar={() => setReajuste(null)}>
+          <p>
+            Sube el honorario mensual de todos tus clientes activos en el porcentaje que escribas
+            (por ejemplo, el IPC del año). Los montos se redondean a la centena.
+          </p>
+          <p className="ayuda">
+            Rige desde el próximo mes: lo que ya está anotado para cobrar este mes no cambia. Para
+            un solo cliente, cambia el honorario en su ficha.
+          </p>
+          <div className="campo" style={{ maxWidth: 220 }}>
+            <label>Porcentaje (%)</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="4,5"
+              autoFocus
+              value={reajuste}
+              onChange={(e) => setReajuste(e.target.value)}
+            />
+          </div>
+          <div className="fila-botones">
+            <button
+              className="btn"
+              disabled={!reajuste.trim()}
+              onClick={() => {
+                const porcentaje = Number(reajuste.replace('%', '').replace(',', '.').trim())
+                window.api
+                  .reajustarHonorarios(porcentaje)
+                  .then((n) => {
+                    setReajuste(null)
+                    mostrar({
+                      tipo: 'exito',
+                      texto: `Listo: cambié el honorario de ${n} ${n === 1 ? 'cliente' : 'clientes'}.`
+                    })
+                  })
+                  .catch((e) => {
+                    setReajuste(null)
+                    mostrar({ tipo: 'error', texto: textoError(e) })
+                  })
+              }}
+            >
+              Aplicar reajuste
+            </button>
+            <button className="btn secundario" onClick={() => setReajuste(null)}>
+              Cancelar
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   )
