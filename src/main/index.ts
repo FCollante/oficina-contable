@@ -141,7 +141,7 @@ async function iniciar(): Promise<void> {
   }
   const ajustes = api.ajustes
   api.ajustes = async () => ({ ...(await ajustes()), carpetaRespaldo: carpetaRespaldos(repo) })
-  registrarIpc(api, () => base.guardar(), bloqueo.permite)
+  registrarIpc(api, () => base.guardarSiCambio(), bloqueo.permite)
 
   crearVentana()
   if (base.recuperacion) avisarRecuperacion(base.recuperacion.desde)

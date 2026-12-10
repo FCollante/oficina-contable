@@ -1,10 +1,11 @@
 import { diasEntre } from './fechas'
+import { compararNombres } from './orden'
 import type { Feriado } from './feriados'
 import { estadoCliente, proximoVencimiento, vencimientoDe } from './obligaciones'
 import type { Cliente, CodigoObligacion, Estado, Regla, Tarea } from './tipos'
 
 export interface FilaPanel {
-  cliente: { id: number; nombre: string; rut: string }
+  cliente: { id: number; nombre: string; rut: string; responsable: string }
   estado: Estado
   proximo: { codigo: CodigoObligacion; nombre: string; fecha: string } | null
   pendientes: number
@@ -83,7 +84,7 @@ export function armarPanel(d: DatosPanel): PanelHoy {
     if (!c || c.archivado || !tareas || tareas.length === 0) continue
     const proximo = proximoVencimiento(tareas, fechaDe)
     filas.push({
-      cliente: { id: c.id, nombre: c.nombre, rut: c.rut },
+      cliente: { id: c.id, nombre: c.nombre, rut: c.rut, responsable: c.responsable },
       estado: estadoCliente(tareas, fechaDe, d.hoy),
       proximo: proximo
         ? { ...proximo, nombre: nombres.get(proximo.codigo) ?? proximo.codigo }
@@ -98,7 +99,7 @@ export function armarPanel(d: DatosPanel): PanelHoy {
     (a, b) =>
       ORDEN_ESTADO[a.estado] - ORDEN_ESTADO[b.estado] ||
       (a.proximo?.fecha ?? '9999').localeCompare(b.proximo?.fecha ?? '9999') ||
-      a.cliente.nombre.localeCompare(b.cliente.nombre, 'es')
+      compararNombres(a.cliente.nombre, b.cliente.nombre)
   )
 
   const vencimientos = calcularVencimientos(filas, fechaDe, nombres, d.hoy)

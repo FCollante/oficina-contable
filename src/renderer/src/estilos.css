@@ -1589,3 +1589,74 @@ table.tabla td:last-child .btn {
 .boton-icono:hover {
   background: var(--tinta-suave);
 }
+
+/* ---------- Listas largas (carteras de más de 20 clientes) ---------- */
+.lista.densa .fila {
+  padding: 8px 22px;
+  gap: 14px;
+}
+
+.lista.densa .nombre {
+  font-size: 18px;
+}
+
+.lista.densa .principal {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.lista.densa .principal .nombre {
+  flex-shrink: 0;
+  max-width: 62%;
+}
+
+.lista.densa .principal .ayuda {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lista.densa .btn.chico {
+  padding: 6px 12px;
+}
+
+.lista.densa .fila:nth-child(n) {
+  animation: none;
+}
+
+.eleccion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.eleccion select {
+  width: auto;
+  max-width: 420px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.proximos li.clic {
+  cursor: pointer;
+  margin: 0 -10px;
+  padding-left: 10px;
+  padding-right: 10px;
+  border-radius: 10px;
+}
+
+.proximos li.clic:hover,
+.proximos li.elegido {
+  background: #f1f6f3;
+}
+
+.proximos li.elegido {
+  box-shadow: inset 0 0 0 2px var(--tinta);
+}

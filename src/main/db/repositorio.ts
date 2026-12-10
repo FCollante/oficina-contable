@@ -4,6 +4,7 @@ import { limpiarRut } from '../../shared/rut'
 import { pasosAplicables } from '../../shared/obligaciones'
 import { feriadosDelAnio, type Feriado } from '../../shared/feriados'
 import type { ClaveResumen, MesHistorial } from '../../shared/api'
+import { compararNombres } from '../../shared/orden'
 import type {
   Cliente,
   ClienteNuevo,
@@ -78,6 +79,7 @@ export class Repositorio {
 
   private ejecutar(sql: string, params: SqlValue[] = []): void {
     this.base.db.run(sql, params)
+    if (this.base.db.getRowsModified() > 0) this.base.marcarCambio()
   }
 
   private ultimoId(): number {
@@ -92,9 +94,9 @@ export class Repositorio {
 
   listarClientes(incluirArchivados = false): Cliente[] {
     const where = incluirArchivados ? '' : 'WHERE archivado = 0'
-    return this.consultar(`SELECT * FROM clientes ${where} ORDER BY nombre COLLATE NOCASE`).map(
-      aCliente
-    )
+    return this.consultar(`SELECT * FROM clientes ${where}`)
+      .map(aCliente)
+      .sort((a, b) => compararNombres(a.nombre, b.nombre))
   }
 
   obtenerCliente(id: number): Cliente | null {
@@ -280,23 +282,40 @@ export class Repositorio {
   asegurarTareas(periodo: string): void {
     const tipo = periodo.length === 4 ? 'anual' : 'mensual'
     const plantillas = this.plantillas()
+    // Se leen todas las tareas del período de una vez y solo se escribe lo que cambió:
+    // con cientos de clientes esto se llama en cada visita a la pantalla Hoy.
+    const porCliente = new Map<number, Tarea[]>()
+    for (const t of this.tareasDe(periodo)) {
+      const lista = porCliente.get(t.clienteId)
+      if (lista) lista.push(t)
+      else porCliente.set(t.clienteId, [t])
+    }
     this.base.db.run('BEGIN')
     try {
       for (const c of this.listarClientes()) {
         const pasos = pasosAplicables(c, plantillas, tipo)
-        const existentes = this.tareasDe(periodo, c.id)
-        for (const t of existentes) {
-          const sigue = pasos.some((p) => p.servicio === t.servicio && p.nombre === t.nombre)
-          if (!sigue && !t.hechoEn) this.ejecutar('DELETE FROM tareas WHERE id = ?', [t.id])
-        }
+        const existentes = new Map(
+          (porCliente.get(c.id) ?? []).map((t) => [`${t.servicio}|${t.nombre}`, t])
+        )
         for (const p of pasos) {
-          this.ejecutar(
-            `INSERT INTO tareas (cliente_id, periodo, servicio, orden, nombre, obligacion) VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT (cliente_id, periodo, servicio, nombre) DO UPDATE SET orden = excluded.orden,
-             obligacion = excluded.obligacion`,
-            [c.id, periodo, p.servicio, p.orden, p.nombre, p.obligacion]
-          )
+          const clave = `${p.servicio}|${p.nombre}`
+          const t = existentes.get(clave)
+          existentes.delete(clave)
+          if (!t)
+            this.ejecutar(
+              'INSERT INTO tareas (cliente_id, periodo, servicio, orden, nombre, obligacion) VALUES (?, ?, ?, ?, ?, ?)',
+              [c.id, periodo, p.servicio, p.orden, p.nombre, p.obligacion]
+            )
+          else if (t.orden !== p.orden || t.obligacion !== p.obligacion)
+            this.ejecutar('UPDATE tareas SET orden = ?, obligacion = ? WHERE id = ?', [
+              p.orden,
+              p.obligacion,
+              t.id
+            ])
         }
+        // Lo que quedó sin pareja ya no corresponde (por ejemplo, se le quitó un servicio).
+        for (const t of existentes.values())
+          if (!t.hechoEn) this.ejecutar('DELETE FROM tareas WHERE id = ?', [t.id])
       }
       this.base.db.run('COMMIT')
     } catch (e) {
@@ -345,17 +364,19 @@ export class Repositorio {
                 WHERE a.cliente_id = k.cliente_id AND a.periodo < k.periodo AND a.pagado_en IS NULL
               ) AS deuda
        FROM cobros k JOIN clientes c ON c.id = k.cliente_id
-       WHERE k.periodo = ? ORDER BY c.nombre COLLATE NOCASE`,
+       WHERE k.periodo = ?`,
       [periodo]
-    ).map((f) => ({
-      clienteId: Number(f.cliente_id),
-      nombre: String(f.nombre),
-      rut: String(f.rut),
-      periodo: String(f.periodo),
-      monto: Number(f.monto),
-      pagadoEn: f.pagado_en === null ? null : String(f.pagado_en),
-      deudaAnterior: Number(f.deuda)
-    }))
+    )
+      .map((f) => ({
+        clienteId: Number(f.cliente_id),
+        nombre: String(f.nombre),
+        rut: String(f.rut),
+        periodo: String(f.periodo),
+        monto: Number(f.monto),
+        pagadoEn: f.pagado_en === null ? null : String(f.pagado_en),
+        deudaAnterior: Number(f.deuda)
+      }))
+      .sort((x, y) => compararNombres(x.nombre, y.nombre))
   }
 
   /** pagadoEn = fecha del pago, o null para dejarlo como no pagado. */

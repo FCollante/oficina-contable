@@ -21,6 +21,10 @@ export interface Base {
   recuperacion: { desde: string | null } | null
   /** Escribe la base al disco (archivo temporal + renombrar, para no dejarla a medias). */
   guardar(): void
+  /** Anota que los datos cambiaron desde la última vez que se guardó. */
+  marcarCambio(): void
+  /** Guarda solo si hubo cambios: leer datos no reescribe el archivo. */
+  guardarSiCambio(): void
   /** Deja de escribir al disco (se usa después de restaurar un respaldo, antes de reiniciar). */
   bloquear(): void
 }
@@ -81,6 +85,7 @@ export async function abrirBase(
   }
 
   let bloqueada = false
+  let sucio = false
   const base: Base = {
     db,
     ruta,
@@ -100,8 +105,16 @@ export async function abrirBase(
         closeSync(fd)
       }
       renameSync(temporal, ruta)
+      sucio = false
+    },
+    marcarCambio() {
+      sucio = true
+    },
+    guardarSiCambio() {
+      if (sucio) base.guardar()
     }
   }
-  if (ruta && (recuperacion || !existsSync(ruta))) base.guardar()
+  // Al abrir siempre se guarda: así queda en disco cualquier actualización del formato de datos.
+  if (ruta) base.guardar()
   return base
 }

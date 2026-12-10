@@ -82,7 +82,7 @@ export function Clientes(): React.JSX.Element {
         </div>
       </div>
 
-      <div className="tarjeta sin-relleno lista">
+      <div className={`tarjeta sin-relleno lista ${visibles.length > 20 ? 'densa' : ''}`}>
         {visibles.length === 0 ? (
           <div className="vacio">
             {busqueda
