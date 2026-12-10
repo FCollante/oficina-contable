@@ -143,6 +143,27 @@ export function crearApi(
     elegirCarpetaRespaldo: noDisponible,
     abrirCarpetaRespaldos: noDisponible,
     exportarEstadoMes: noDisponible,
+    indicadores: async () => null,
+    ventanaMinimizar: async () => undefined,
+    ventanaAgrandar: async () => false,
+    ventanaCerrar: async () => undefined,
+    cobranza: async (periodo) => {
+      if (!/^\d{4}-\d{2}$/.test(periodo)) throw new ErrorUsuaria('Ese mes no es válido.')
+      // Solo se crean los cobros del mes en curso: no se inventan meses futuros ni antiguos.
+      if (periodo === hoyDe().slice(0, 7)) repo.asegurarCobros(periodo)
+      const filas = repo.cobrosDe(periodo)
+      const suma = (lista: number[]): number => lista.reduce((a, b) => a + b, 0)
+      return {
+        periodo,
+        filas,
+        cobrado: suma(filas.filter((f) => f.pagadoEn).map((f) => f.monto)),
+        pendiente: suma(filas.filter((f) => !f.pagadoEn).map((f) => f.monto)),
+        deudaAnterior: suma(filas.map((f) => f.deudaAnterior))
+      }
+    },
+    marcarCobro: async (clienteId, periodo, pagado) =>
+      repo.marcarCobro(clienteId, periodo, pagado ? hoyDe() : null),
+    saldarDeuda: async (clienteId, periodo) => repo.saldarDeuda(clienteId, periodo, hoyDe()),
     recordatorios: async () => repo.recordatorios(),
     guardarRecordatorio: async (r) => {
       const texto = r.texto.trim()

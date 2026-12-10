@@ -6,6 +6,9 @@ export type Navegacion =
   | { pagina: 'ficha'; id: number | null }
   | { pagina: 'importar' }
   | { pagina: 'ajustes' }
+  | { pagina: 'cobranza' }
+  | { pagina: 'calendario' }
+  | { pagina: 'herramientas' }
 
 export const NavContext = createContext<(n: Navegacion) => void>(() => {})
 

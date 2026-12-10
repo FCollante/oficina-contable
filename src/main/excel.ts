@@ -95,8 +95,9 @@ export async function leerCartera(ruta: string): Promise<ClienteNuevo[]> {
 /** CSV: detecta UTF-8 o ANSI (windows-1252, como lo guarda Excel en Chile) y el separador (; , o tabulación). */
 export function leerCsv(bytes: Buffer): ExcelLeido {
   let texto = new TextDecoder('utf-8').decode(bytes)
-  if (texto.includes('�')) texto = new TextDecoder('windows-1252').decode(bytes)
-  texto = texto.replace(/^﻿/, '')
+  if (texto.includes(String.fromCharCode(0xfffd)))
+    texto = new TextDecoder('windows-1252').decode(bytes)
+  if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1)
   const primera = texto.split(/\r?\n/)[0] ?? ''
   const separador = [';', ',', '\t'].reduce((a, b) =>
     primera.split(b).length > primera.split(a).length ? b : a

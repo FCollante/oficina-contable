@@ -89,3 +89,26 @@ describe('recordatorios por la API', () => {
     expect((await api.recordatorios())[0].texto).toBe('Llamar al banco')
   })
 })
+
+describe('cobranza por la API', () => {
+  it('crea los cobros del mes actual, marca pagos y resume', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const a = repo.guardarCliente({ ...clienteVacio(), nombre: 'A', honorario: 60000 })
+    repo.guardarCliente({ ...clienteVacio(), nombre: 'B', honorario: 40000 })
+    const api = crearApi(repo, {}, () => '2026-12-09')
+    let c = await api.cobranza('2026-12')
+    expect(c.filas).toHaveLength(2)
+    expect(c.pendiente).toBe(100000)
+    await api.marcarCobro(a, '2026-12', true)
+    c = await api.cobranza('2026-12')
+    expect(c.cobrado).toBe(60000)
+    expect(c.filas.find((f) => f.clienteId === a)?.pagadoEn).toBe('2026-12-09')
+  })
+  it('no inventa cobros en meses futuros ni en meses pasados que nunca se abrieron', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    repo.guardarCliente({ ...clienteVacio(), nombre: 'A', honorario: 60000 })
+    const api = crearApi(repo, {}, () => '2026-12-09')
+    expect((await api.cobranza('2027-01')).filas).toHaveLength(0)
+    expect((await api.cobranza('2026-10')).filas).toHaveLength(0)
+  })
+})

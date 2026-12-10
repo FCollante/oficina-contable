@@ -102,6 +102,28 @@ const pasos = {
     await w.mouse.wheel(0, 600)
     await foto('06b-ajustes-respaldos')
   },
+  async nuevas() {
+    await w.click('.menu button:has-text("Cobranza")')
+    await w.waitForTimeout(500)
+    await w.click('text=Marcar pagado >> nth=0')
+    await w.waitForTimeout(400)
+    await foto('20-cobranza')
+    await w.click('.menu button:has-text("Calendario")')
+    await w.waitForTimeout(500)
+    await foto('21-calendario')
+    await w.click('.menu button:has-text("Herramientas")')
+    await w.waitForTimeout(6000)
+    await w.fill('.campo input >> nth=0', '100000')
+    await foto('22-herramientas')
+    await w.click('.menu button:has-text("Hoy")')
+    await w.fill('.nuevo-recordatorio input[type=text]', 'Llamar a la notaría')
+    await w.click('text=Anotar')
+    await w.waitForTimeout(300)
+    await w.fill('.buscador.global input', 'bod')
+    await w.waitForTimeout(300)
+    await foto('23-hoy-buscador')
+    await w.keyboard.press('Escape')
+  },
   async singuardar() {
     await w.click('.menu button:has-text("Clientes")')
     await w.waitForTimeout(300)

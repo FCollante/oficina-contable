@@ -16,6 +16,16 @@ const NOMBRE_CORTO: Record<CodigoObligacion, string> = {
   BALANCE: 'el plazo de balances'
 }
 
+const NOMBRE_LISTA: Record<CodigoObligacion, string> = {
+  F29: 'F29',
+  F29_PAPEL: 'F29 de no electrónicos',
+  PREVIRED: 'Previred',
+  LRE: 'Libro de Remuneraciones',
+  DJ: 'Declaraciones Juradas',
+  F22: 'Operación Renta (F22)',
+  BALANCE: 'Balances terminados'
+}
+
 type Filtro = 'todos' | 'atrasados' | 'semana' | 'listos'
 
 function saludo(): string {
@@ -116,7 +126,7 @@ function LoQueViene({ vencimientos }: { vencimientos: Vencimiento[] }): React.JS
                   <span>{MESES[mes - 1].slice(0, 3)}</span>
                 </div>
                 <div className="que">
-                  <b>{v.nombre}</b>
+                  <b>{NOMBRE_LISTA[v.codigo]}</b>
                   <span>{cuando}</span>
                 </div>
                 <div className="cuantos">{clientesTexto(v.clientesFaltan)}</div>

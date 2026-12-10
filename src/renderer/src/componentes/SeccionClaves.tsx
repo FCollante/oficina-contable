@@ -118,7 +118,7 @@ export function SeccionClaves({
                 <td style={{ fontFamily: 'Consolas, monospace' }}>
                   {visibles[c.id] ?? '••••••••'}
                 </td>
-                <td style={{ whiteSpace: 'nowrap' }}>
+                <td>
                   <button className="btn secundario chico" onClick={() => ver(c)}>
                     Ver
                   </button>{' '}

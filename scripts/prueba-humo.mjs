@@ -21,7 +21,7 @@ await w.click('.menu button:has-text("Clientes")')
 await w.click('text=+ Agregar cliente')
 await w.fill('.campo input >> nth=0', 'Cliente de Prueba')
 await w.click('text=Guardar cliente')
-await w.waitForSelector('text=Tareas de este mes')
+await w.waitForSelector('text=Tareas pendientes y del mes')
 await app.close()
 
 ;({ app, w } = await abrir())

@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navegacion, NavContext, guardia } from './navegacion'
 import {
+  BotonesVentana,
   Confirmar,
   IconoAjustes,
   IconoBuscar,
+  IconoCalendario,
   IconoClientes,
+  IconoCobranza,
+  IconoHerramientas,
   IconoHoy
 } from './componentes/comunes'
+import { Cobranza } from './paginas/Cobranza'
+import { Calendario } from './paginas/Calendario'
+import { Herramientas } from './paginas/Herramientas'
 import type { Cliente } from '../../shared/tipos'
 import { limpiarRut } from '../../shared/rut'
 import { Clientes } from './paginas/Clientes'
@@ -15,13 +22,14 @@ import { Importar } from './paginas/Importar'
 import { Ajustes } from './paginas/Ajustes'
 import { Hoy } from './paginas/Hoy'
 
-const SECCIONES: {
-  pagina: 'hoy' | 'clientes' | 'ajustes'
-  texto: string
-  icono: React.JSX.Element
-}[] = [
+type Seccion = 'hoy' | 'calendario' | 'clientes' | 'cobranza' | 'herramientas' | 'ajustes'
+
+const SECCIONES: { pagina: Seccion; texto: string; icono: React.JSX.Element }[] = [
   { pagina: 'hoy', texto: 'Hoy', icono: <IconoHoy /> },
+  { pagina: 'calendario', texto: 'Calendario', icono: <IconoCalendario /> },
   { pagina: 'clientes', texto: 'Clientes', icono: <IconoClientes /> },
+  { pagina: 'cobranza', texto: 'Cobranza', icono: <IconoCobranza /> },
+  { pagina: 'herramientas', texto: 'Herramientas', icono: <IconoHerramientas /> },
   { pagina: 'ajustes', texto: 'Ajustes', icono: <IconoAjustes /> }
 ]
 
@@ -35,6 +43,12 @@ function Pagina({ nav }: { nav: Navegacion }): React.JSX.Element {
       return <Ajustes />
     case 'importar':
       return <Importar />
+    case 'cobranza':
+      return <Cobranza />
+    case 'calendario':
+      return <Calendario />
+    case 'herramientas':
+      return <Herramientas />
     default:
       return <Hoy />
   }
@@ -179,6 +193,7 @@ function App(): React.JSX.Element {
             >
               + Cliente nuevo
             </button>
+            <BotonesVentana />
           </header>
           <main className="contenido">
             <Pagina nav={nav} />

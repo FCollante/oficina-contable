@@ -13,7 +13,8 @@ import type {
   Servicio,
   Tarea,
   TipoCliente,
-  Recordatorio
+  Recordatorio,
+  Cobro
 } from '../../shared/tipos'
 
 type Fila = Record<string, SqlValue>
@@ -323,6 +324,55 @@ export class Repositorio {
        ORDER BY t.cliente_id, t.periodo, t.servicio, t.orden`,
       periodosActuales
     ).map(aTarea)
+  }
+
+  // ---------- Cobranza de honorarios ----------
+
+  /** Crea el cobro del mes para cada cliente activo con honorario. Si ya existe, no lo toca. */
+  asegurarCobros(periodo: string): void {
+    this.ejecutar(
+      `INSERT INTO cobros (cliente_id, periodo, monto)
+       SELECT id, ?, honorario FROM clientes WHERE archivado = 0 AND honorario > 0
+       ON CONFLICT (cliente_id, periodo) DO NOTHING`,
+      [periodo]
+    )
+  }
+
+  cobrosDe(periodo: string): Cobro[] {
+    return this.consultar(
+      `SELECT k.*, c.nombre, c.rut,
+              (SELECT COALESCE(SUM(a.monto), 0) FROM cobros a
+                WHERE a.cliente_id = k.cliente_id AND a.periodo < k.periodo AND a.pagado_en IS NULL
+              ) AS deuda
+       FROM cobros k JOIN clientes c ON c.id = k.cliente_id
+       WHERE k.periodo = ? ORDER BY c.nombre COLLATE NOCASE`,
+      [periodo]
+    ).map((f) => ({
+      clienteId: Number(f.cliente_id),
+      nombre: String(f.nombre),
+      rut: String(f.rut),
+      periodo: String(f.periodo),
+      monto: Number(f.monto),
+      pagadoEn: f.pagado_en === null ? null : String(f.pagado_en),
+      deudaAnterior: Number(f.deuda)
+    }))
+  }
+
+  /** pagadoEn = fecha del pago, o null para dejarlo como no pagado. */
+  marcarCobro(clienteId: number, periodo: string, pagadoEn: string | null): void {
+    this.ejecutar('UPDATE cobros SET pagado_en = ? WHERE cliente_id = ? AND periodo = ?', [
+      pagadoEn,
+      clienteId,
+      periodo
+    ])
+  }
+
+  /** Marca como pagados todos los meses anteriores pendientes de un cliente. */
+  saldarDeuda(clienteId: number, antesDe: string, pagadoEn: string): void {
+    this.ejecutar(
+      'UPDATE cobros SET pagado_en = ? WHERE cliente_id = ? AND periodo < ? AND pagado_en IS NULL',
+      [pagadoEn, clienteId, antesDe]
+    )
   }
 
   // ---------- Recordatorios ----------

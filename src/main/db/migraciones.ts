@@ -92,6 +92,17 @@ const MIGRACIONES: ((db: Database) => void)[] = [
         hecho_en TEXT
       );
     `)
+  },
+  (db) => {
+    db.run(`
+      CREATE TABLE cobros (
+        cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+        periodo TEXT NOT NULL,
+        monto REAL NOT NULL,
+        pagado_en TEXT,
+        PRIMARY KEY (cliente_id, periodo)
+      );
+    `)
   }
 ]
 
