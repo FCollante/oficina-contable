@@ -131,6 +131,16 @@ try {
       (await fila('Taller Se Cae').innerText()).includes('Probado sin enviar'),
       'la empresa donde el sitio se cae también queda "Probado sin enviar" (no llega a enviar)'
     )
+    const textoYa = await fila('Botillería Ya Declarada').innerText()
+    revisar(
+      textoYa.includes('Probado sin enviar') &&
+        textoYa.includes('La DT dice que este mes ya está cargado (Declarado).'),
+      'probar un mes ya cargado queda "Probado sin enviar" con lo que dijo la DT'
+    )
+    revisar(
+      (await pasoDelLre(ids['Botillería Ya Declarada']))?.hechoEn === null,
+      'probar un mes ya cargado no marca el paso del LRE'
+    )
     revisar(
       (await pasoDelLre(ferreteria))?.hechoEn === null,
       'probar no marca el paso del LRE (según el programa)'
