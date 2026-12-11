@@ -151,10 +151,25 @@ describe('crearApiEnvios', () => {
     expect(cola.pedidos).toEqual([])
   })
 
+  it('iniciarEnvios rechaza empresas que no existen o están archivadas, sin empezar', async () => {
+    const cola = colaFalsa()
+    const activa = empresa('Ferretería Inventada')
+    const archivada = empresa('Panadería Archivada')
+    repo.archivarCliente(archivada, true)
+    for (const ids of [[activa, 9999], [archivada], [activa, archivada]])
+      await expect(api(cola).iniciarEnvios!(op(ids))).rejects.toThrow(
+        new ErrorUsuaria(
+          'Alguna de las empresas elegidas ya no está en la lista. Vuelve a cargar la pantalla.'
+        )
+      )
+    expect(cola.pedidos).toEqual([])
+  })
+
   it('iniciarEnvios resuelve antes de que la corrida termine', async () => {
     const cola = colaFalsa()
-    await api(cola).iniciarEnvios!(op([1, 2]))
-    expect(cola.pedidos).toEqual([op([1, 2])])
+    const ids = [empresa('Ferretería Inventada'), empresa('Panadería Inventada')]
+    await api(cola).iniciarEnvios!(op(ids))
+    expect(cola.pedidos).toEqual([op(ids)])
     expect(cola.avance().corriendo).toBe(true)
     expect((await api(cola).avanceEnvios!()).corriendo).toBe(true)
     cola.terminar()
@@ -162,8 +177,9 @@ describe('crearApiEnvios', () => {
 
   it('iniciarEnvios con una corrida viva lanza "Ya hay un envío en curso."', async () => {
     const cola = colaFalsa()
-    await api(cola).iniciarEnvios!(op([1]))
-    await expect(api(cola).iniciarEnvios!(op([2]))).rejects.toThrow(
+    const [a, b] = [empresa('Ferretería Inventada'), empresa('Panadería Inventada')]
+    await api(cola).iniciarEnvios!(op([a]))
+    await expect(api(cola).iniciarEnvios!(op([b]))).rejects.toThrow(
       new ErrorUsuaria('Ya hay un envío en curso.')
     )
     expect(cola.pedidos).toHaveLength(1)
@@ -173,7 +189,7 @@ describe('crearApiEnvios', () => {
   it('si la corrida falla, queda en el registro y no se pierde como promesa suelta', async () => {
     const consola = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const cola = colaFalsa()
-    await api(cola).iniciarEnvios!(op([1]))
+    await api(cola).iniciarEnvios!(op([empresa('Ferretería Inventada')]))
     cola.fallar(new Error('se cortó'))
     await new Promise((listo) => setTimeout(listo, 0))
     expect(consola).toHaveBeenCalledWith(expect.stringContaining('se cortó'))

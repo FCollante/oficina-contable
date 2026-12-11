@@ -137,6 +137,11 @@ export function crearApiEnvios(dep: {
       // Un dato que falta nunca puede terminar en un envío de verdad.
       if (typeof op.soloProbar !== 'boolean')
         throw new ErrorUsuaria('No quedó claro si es una prueba o un envío de verdad.')
+      // Un cliente borrado haría caer toda la corrida al prepararla; uno archivado no se envía.
+      if (!ids.every((id) => repo.obtenerCliente(id)?.archivado === false))
+        throw new ErrorUsuaria(
+          'Alguna de las empresas elegidas ya no está en la lista. Vuelve a cargar la pantalla.'
+        )
       if (cola.avance().corriendo) throw new ErrorUsuaria('Ya hay un envío en curso.')
       // No se espera: la corrida sigue sola y la pantalla mira el avance.
       cola
