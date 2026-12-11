@@ -20,9 +20,12 @@ const SIN_CORRIDA: Avance = {
   envios: []
 }
 
-/** Con OFICINA_CONTABLE_PRACTICA=1 el programa usa el sitio de práctica en vez de los reales. */
+/**
+ * Con OFICINA_CONTABLE_PRACTICA=1 el programa usa el sitio de práctica en vez de los reales. Solo
+ * si además OFICINA_CONTABLE_DATOS apunta a una carpeta de prueba: nunca contra los datos reales.
+ */
 export function enModoPractica(env: Record<string, string | undefined> = process.env): boolean {
-  return env['OFICINA_CONTABLE_PRACTICA'] === '1'
+  return env['OFICINA_CONTABLE_PRACTICA'] === '1' && Boolean(env['OFICINA_CONTABLE_DATOS'])
 }
 
 function revisarPeriodo(periodo: unknown): string {

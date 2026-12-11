@@ -201,9 +201,24 @@ describe('crearApiEnvios', () => {
     expect(cola.cancelaciones).toBe(1)
   })
 
-  it('enviosDisponibles es false sin OFICINA_CONTABLE_PRACTICA', async () => {
+  it('el modo práctica pide OFICINA_CONTABLE_PRACTICA=1 y una carpeta de datos aparte', () => {
+    const datos = 'C:/Temp/oc-prueba'
+    expect(enModoPractica({ OFICINA_CONTABLE_PRACTICA: '1', OFICINA_CONTABLE_DATOS: datos })).toBe(
+      true
+    )
+    // Solo una de las dos: con los datos reales nunca hay modo práctica.
+    expect(enModoPractica({ OFICINA_CONTABLE_PRACTICA: '1' })).toBe(false)
+    expect(enModoPractica({ OFICINA_CONTABLE_PRACTICA: '1', OFICINA_CONTABLE_DATOS: '' })).toBe(
+      false
+    )
+    expect(enModoPractica({ OFICINA_CONTABLE_DATOS: datos })).toBe(false)
+    expect(enModoPractica({ OFICINA_CONTABLE_PRACTICA: '0', OFICINA_CONTABLE_DATOS: datos })).toBe(
+      false
+    )
     expect(enModoPractica({})).toBe(false)
-    expect(enModoPractica({ OFICINA_CONTABLE_PRACTICA: '1' })).toBe(true)
+  })
+
+  it('enviosDisponibles es false sin OFICINA_CONTABLE_PRACTICA', async () => {
     const sinRecetas = api(enModoPractica({}) ? colaFalsa() : null)
     expect(await sinRecetas.enviosDisponibles!()).toBe(false)
     expect(await api(colaFalsa()).enviosDisponibles!()).toBe(true)
