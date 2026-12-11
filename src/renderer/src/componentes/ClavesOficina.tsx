@@ -84,9 +84,14 @@ function FilaClave({ fila, onCambio }: { fila: Fila; onCambio: () => void }): Re
 
 export function ClavesOficina(): React.JSX.Element {
   const [filas, setFilas] = useState<Fila[]>([])
+  const [, mostrar, Mensaje] = useMensaje()
   const cargar = (): void => {
-    window.api.clavesOficina().then(setFilas)
+    window.api
+      .clavesOficina()
+      .then(setFilas)
+      .catch((e) => mostrar({ tipo: 'error', texto: textoError(e) }))
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- carga solo al abrir; `mostrar` cambia en cada render
   useEffect(cargar, [])
 
   return (
@@ -96,8 +101,9 @@ export function ClavesOficina(): React.JSX.Element {
         Quedan guardadas con candado en este computador. El programa las usa para entrar solo; nunca
         se muestran en pantalla.
       </p>
+      <Mensaje />
       {filas.map((f) => (
-        <FilaClave key={`${f.nombre}-${f.puesta}-${f.usuario}`} fila={f} onCambio={cargar} />
+        <FilaClave key={f.nombre} fila={f} onCambio={cargar} />
       ))}
     </div>
   )
