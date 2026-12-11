@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Declaración LRE (sitio de práctica)</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 2rem;
+      }
+      .aviso {
+        background: #fff3cd;
+        padding: 0.5rem 1rem;
+      }
+      .error {
+        color: #b00020;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="aviso">Sitio de práctica. No es la Dirección del Trabajo ni contiene datos reales.</p>
+    <h1>Libro de Remuneraciones Electrónico</h1>
+    <p id="empresa"></p>
+    <p>Estado del período: <strong id="estado"></strong></p>
+    <div id="formulario">
+      <label>Archivo: <input type="file" id="archivo" accept=".csv" /></label>
+      <button id="enviar">Enviar declaración</button>
+      <p id="error" class="error"></p>
+    </div>
+    <div id="resultado" hidden>
+      <h2>Declaración en Proceso</h2>
+      <p>ID: 43</p>
+      <p>Trabajadores informados: 3</p>
+    </div>
+    <script>
+      const parametros = new URLSearchParams(location.search)
+      const rut = parametros.get('rut') || ''
+      const periodo = parametros.get('periodo') || ''
+      document.getElementById('empresa').textContent = `Empresa ${rut}, período ${periodo}`
+      const estado = document.getElementById('estado')
+      const formulario = document.getElementById('formulario')
+
+      if (parametros.get('ya') === '1') {
+        estado.textContent = 'Declarado'
+        formulario.hidden = true
+      } else {
+        estado.textContent = 'Sin Declarar'
+      }
+
+      document.getElementById('enviar').addEventListener('click', () => {
+        if (document.getElementById('archivo').files.length === 0) {
+          document.getElementById('error').textContent = 'Primero elija el archivo.'
+          return
+        }
+        // Simula que el sitio se cae justo después de recibir el clic.
+        if (parametros.get('cae') === '1') {
+          document.body.innerHTML = ''
+          return
+        }
+        estado.textContent = 'En Proceso'
+        formulario.hidden = true
+        document.getElementById('resultado').hidden = false
+      })
+    </script>
+  </body>
+</html>

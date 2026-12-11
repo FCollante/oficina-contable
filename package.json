@@ -18,6 +18,7 @@
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win --publish never",
     "test": "vitest run --passWithNoTests",
+    "prueba:envios": "vitest run --config vitest.envios.config.mts",
     "build:prueba": "npm run build && electron-builder --dir --publish never -c.directories.output=release-prueba -c.electronFuses.enableNodeCliInspectArguments=true"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "@fontsource-variable/figtree": "^5.3.1",
     "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
+    "playwright-core": "^1.65.2",
     "sql.js": "^1.17.0"
   },
   "devDependencies": {

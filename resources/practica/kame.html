@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Remuneraciones (sitio de práctica)</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 2rem;
+      }
+      .aviso {
+        background: #fff3cd;
+        padding: 0.5rem 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="aviso">Sitio de práctica. No es KAME ni contiene datos reales.</p>
+    <h1>Libro de Remuneraciones Electrónico</h1>
+    <p id="empresa"></p>
+    <div id="contenido"></div>
+    <script>
+      const parametros = new URLSearchParams(location.search)
+      const rut = parametros.get('rut') || ''
+      const periodo = parametros.get('periodo') || ''
+      document.getElementById('empresa').textContent = `Empresa ${rut}, período ${periodo}`
+      const contenido = document.getElementById('contenido')
+
+      // Tres trabajadores inventados con RUT válidos.
+      const lineas = [
+        'Rut trabajador(1101);Fecha inicio contrato(1102);Sueldo(2101);Total haberes(5210)',
+        '11111111-1;01/03/2020;850000;850000',
+        '22222222-2;15/07/2022;600000;600000',
+        '33333333-3;02/01/2024;539000;539000'
+      ]
+
+      if (rut === '99999999-9') {
+        contenido.textContent = 'No hay remuneraciones calculadas para este período.'
+      } else {
+        const boton = document.createElement('button')
+        boton.textContent = 'Exportar LRE'
+        boton.addEventListener('click', () => {
+          const archivo = new Blob([lineas.join('\r\n') + '\r\n'], { type: 'text/csv' })
+          const enlace = document.createElement('a')
+          enlace.href = URL.createObjectURL(archivo)
+          enlace.download = `LRE_${rut}_${periodo}.csv`
+          enlace.click()
+        })
+        contenido.appendChild(boton)
+      }
+    </script>
+  </body>
+</html>
