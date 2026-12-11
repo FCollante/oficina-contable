@@ -1,9 +1,19 @@
-import { describe, expect, it, beforeEach } from 'vitest'
+import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { abrirBase } from './db/conexion'
 import { Repositorio } from './db/repositorio'
 import { crearApi } from './ipc'
 import { clienteVacio } from '../shared/tipos'
 import type { Api } from '../shared/api'
+import { leerClaveOficina } from './envios/claves-oficina'
+
+// Sin Windows de por medio: el "candado" de las pruebas es un prefijo más base64.
+vi.mock('./claves', () => ({
+  cifrar: (t: string): string => `cif:${Buffer.from(t).toString('base64')}`,
+  descifrar: (t: string): string => {
+    if (!t.startsWith('cif:')) throw new Error('no se puede abrir')
+    return Buffer.from(t.slice(4), 'base64').toString()
+  }
+}))
 
 let api: Api
 
@@ -148,5 +158,55 @@ describe('reajuste de honorarios', () => {
     await expect(api.reajustarHonorarios(0)).rejects.toThrow('porcentaje')
     await expect(api.reajustarHonorarios(150)).rejects.toThrow('porcentaje')
     await expect(api.reajustarHonorarios(NaN)).rejects.toThrow('porcentaje')
+  })
+})
+
+describe('claves de la oficina', () => {
+  it('guarda y lista con el usuario y puesta: true, sin mostrar nunca el valor', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const api = crearApi(repo)
+    expect(await api.clavesOficina()).toEqual([
+      { nombre: 'KAME', usuario: '', puesta: false },
+      { nombre: 'CLAVE_UNICA', usuario: '', puesta: false }
+    ])
+    await api.guardarClaveOficina('KAME', ' ana@oficina.cl ', 'secreto-kame')
+    await api.guardarClaveOficina('CLAVE_UNICA', '12.345.678-5', 'secreto-cu')
+    const lista = await api.clavesOficina()
+    expect(lista).toEqual([
+      { nombre: 'KAME', usuario: 'ana@oficina.cl', puesta: true },
+      { nombre: 'CLAVE_UNICA', usuario: '12.345.678-5', puesta: true }
+    ])
+    expect(JSON.stringify(lista)).not.toContain('secreto')
+    expect(repo.ajuste('claveOficina:KAME')).not.toContain('secreto-kame')
+    expect(leerClaveOficina(repo, 'KAME')).toEqual({
+      usuario: 'ana@oficina.cl',
+      valor: 'secreto-kame'
+    })
+  })
+  it('guardar con valor vacío la quita', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    const api = crearApi(repo)
+    await api.guardarClaveOficina('KAME', 'ana', 'x')
+    await api.guardarClaveOficina('KAME', 'ana', '')
+    expect((await api.clavesOficina())[0]).toEqual({ nombre: 'KAME', usuario: '', puesta: false })
+    expect(leerClaveOficina(repo, 'KAME')).toBeNull()
+  })
+  it('rechaza un RUN inválido de Clave Única y un KAME sin usuario', async () => {
+    const api = crearApi(new Repositorio(await abrirBase(null)))
+    await expect(api.guardarClaveOficina('CLAVE_UNICA', '12.345.678-9', 'x')).rejects.toThrow(
+      'El RUN no es válido. Revisa los números y el dígito verificador.'
+    )
+    await expect(api.guardarClaveOficina('KAME', '  ', 'x')).rejects.toThrow(
+      'Escribe el usuario de KAME.'
+    )
+  })
+  it('leerClaveOficina da null si no se puede descifrar en este computador', async () => {
+    const repo = new Repositorio(await abrirBase(null))
+    repo.guardarAjuste(
+      'claveOficina:KAME',
+      JSON.stringify({ usuario: 'ana', valorCifrado: 'de-otro-pc' })
+    )
+    expect(leerClaveOficina(repo, 'KAME')).toBeNull()
+    expect(leerClaveOficina(repo, 'CLAVE_UNICA')).toBeNull()
   })
 })

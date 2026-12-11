@@ -10,6 +10,8 @@ import type {
   Tarea
 } from './tipos'
 
+export type ClaveOficina = 'KAME' | 'CLAVE_UNICA'
+
 export interface ClaveResumen {
   id: number
   nombre: string
@@ -70,6 +72,11 @@ export interface Api {
   ): Promise<void>
   verClave(id: number): Promise<string>
   borrarClave(id: number): Promise<void>
+
+  /** Claves de la oficina (KAME y Clave Única). Nunca devuelve el valor guardado. */
+  clavesOficina(): Promise<{ nombre: ClaveOficina; usuario: string; puesta: boolean }[]>
+  /** valor vacío = borrarla. */
+  guardarClaveOficina(nombre: ClaveOficina, usuario: string, valor: string): Promise<void>
 
   reglas(): Promise<Regla[]>
   guardarRegla(r: Regla): Promise<void>
@@ -161,6 +168,8 @@ export const METODOS_API: (keyof Api)[] = [
   'guardarClave',
   'verClave',
   'borrarClave',
+  'clavesOficina',
+  'guardarClaveOficina',
   'reglas',
   'guardarRegla',
   'feriados',

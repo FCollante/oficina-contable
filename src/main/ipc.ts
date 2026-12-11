@@ -7,6 +7,7 @@ import { validarRut } from '../shared/rut'
 import { cifrar, descifrar } from './claves'
 import { registrar } from './log'
 import { ErrorUsuaria } from './errores'
+import { CLAVES_OFICINA, guardarGuardada, leerGuardada } from './envios/claves-oficina'
 
 export { ErrorUsuaria }
 
@@ -65,6 +66,21 @@ export function crearApi(
       }
     },
     borrarClave: async (id) => repo.borrarClave(id),
+
+    clavesOficina: async () =>
+      CLAVES_OFICINA.map((nombre) => {
+        const guardada = leerGuardada(repo, nombre)
+        return { nombre, usuario: guardada?.usuario ?? '', puesta: guardada !== null }
+      }),
+    guardarClaveOficina: async (nombre, usuario, valor) => {
+      if (!CLAVES_OFICINA.includes(nombre)) throw new ErrorUsuaria('Esa clave no existe.')
+      if (!valor) return guardarGuardada(repo, nombre, null)
+      const u = usuario.trim()
+      if (nombre === 'KAME' && !u) throw new ErrorUsuaria('Escribe el usuario de KAME.')
+      if (nombre === 'CLAVE_UNICA' && !validarRut(u))
+        throw new ErrorUsuaria('El RUN no es válido. Revisa los números y el dígito verificador.')
+      guardarGuardada(repo, nombre, { usuario: u, valorCifrado: cifrar(valor) })
+    },
 
     reglas: async () => repo.reglas(),
     guardarRegla: async (r) => {

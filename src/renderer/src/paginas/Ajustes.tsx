@@ -1,4 +1,5 @@
 import { SeccionBloqueo } from '../componentes/Bloqueo'
+import { ClavesOficina } from '../componentes/ClavesOficina'
 import { useEffect, useState } from 'react'
 import type { Feriado } from '../../../shared/feriados'
 import {
@@ -117,6 +118,8 @@ export function Ajustes({ onBloqueo }: { onBloqueo: () => void }): React.JSX.Ele
       </div>
 
       <SeccionBloqueo onCambio={onBloqueo} />
+
+      <ClavesOficina />
 
       <div className="tarjeta">
         <h2 style={{ marginTop: 0 }}>Respaldos</h2>
