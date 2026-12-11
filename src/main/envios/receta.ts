@@ -29,6 +29,11 @@ export interface Subida {
 
 export interface RecetaSubir {
   estadoDelMes(ctx: Contexto): Promise<EstadoSitio>
-  /** Con ctx.soloProbar llega hasta antes del clic final y devuelve null. */
+  /**
+   * Con ctx.soloProbar llega hasta antes del clic final y devuelve null.
+   *
+   * Justo antes de llamar a ctx.voyAEnviar(), la receta vuelve a mirar en la página que el mes
+   * siga diciendo que no está declarado. Si dice otra cosa, lanza ErrorReceta y no envía.
+   */
   subir(ctx: Contexto, archivo: string): Promise<Subida | null>
 }

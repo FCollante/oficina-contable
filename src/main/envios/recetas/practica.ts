@@ -81,6 +81,11 @@ export function recetasDePractica(urlBase: string): {
       const pagina = await abrirDt(ctx)
       await pagina.locator('input[type="file"]').setInputFiles(archivo)
       if (ctx.soloProbar) return null
+      // Última mirada antes del clic: si el mes ya no dice "Sin Declarar", no se envía.
+      if (!/Sin Declarar/.test(await pagina.locator('body').innerText()))
+        throw new ErrorReceta(
+          'La DT ya no dice que este mes esté sin declarar, así que no se envió.'
+        )
       ctx.voyAEnviar()
       await pagina.getByRole('button', { name: 'Enviar declaración' }).click()
       await esperarTexto(
