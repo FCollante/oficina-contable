@@ -40,6 +40,14 @@ export function Ajustes({ onBloqueo }: { onBloqueo: () => void }): React.JSX.Ele
   // Cambia cada vez que se recargan los datos: los campos vuelven a mostrar lo guardado.
   const [version, setVersion] = useState(0)
   const [, mostrar, Mensaje] = useMensaje()
+  // Las claves de la oficina solo sirven para los envíos: sin envíos, la sección no aparece.
+  const [conEnvios, setConEnvios] = useState(false)
+  useEffect(() => {
+    window.api
+      .enviosDisponibles()
+      .then(setConEnvios)
+      .catch(() => setConEnvios(false))
+  }, [])
 
   const cargar = async (): Promise<void> => {
     const a = await window.api.ajustes()
@@ -119,7 +127,7 @@ export function Ajustes({ onBloqueo }: { onBloqueo: () => void }): React.JSX.Ele
 
       <SeccionBloqueo onCambio={onBloqueo} />
 
-      <ClavesOficina />
+      {conEnvios && <ClavesOficina />}
 
       <div className="tarjeta">
         <h2 style={{ marginTop: 0 }}>Respaldos</h2>
