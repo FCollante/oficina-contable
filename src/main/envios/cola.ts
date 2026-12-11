@@ -1,8 +1,14 @@
 import type { Repositorio } from '../db/repositorio'
 import type { Cliente } from '../../shared/tipos'
-import { sePuedeReintentar, type Envio, type TipoEnvio } from '../../shared/envios'
+import {
+  sePuedeReintentar,
+  type Envio,
+  type EstadoSitio,
+  type TipoEnvio
+} from '../../shared/envios'
 import { leerTextoLre, revisarLre } from '../../shared/lre'
 import { ErrorUsuaria } from '../errores'
+import { registrar } from '../log'
 import { ErrorReceta, type Contexto, type RecetaExportar, type RecetaSubir } from './receta'
 
 export interface Avance {
@@ -31,6 +37,23 @@ const MOTIVO_ARCHIVADO = 'Este cliente está archivado.'
 const MOTIVO_NO_EXISTE = 'Ese cliente ya no existe.'
 const MOTIVO_SIN_COMPROBANTE = 'El sitio no entregó comprobante del envío.'
 const MOTIVO_CANCELADO = 'Cancelaste el envío.'
+const MOTIVO_ESTADO_DESCONOCIDO = 'No pude leer en la DT si este mes ya está cargado.'
+const MOTIVO_PRUEBA_APRETO =
+  'El modo de prueba llegó a apretar enviar. Revisa en la DT si quedó cargado.'
+
+const ESTADOS_SITIO: readonly EstadoSitio[] = [
+  'sin_declarar',
+  'en_proceso',
+  'declarado',
+  'con_observaciones'
+]
+
+/** Cómo se nombra en pantalla un mes que el sitio ya tiene cargado. */
+const NOMBRE_CARGADO: Record<Exclude<EstadoSitio, 'sin_declarar'>, string> = {
+  en_proceso: 'En proceso',
+  declarado: 'Declarado',
+  con_observaciones: 'Con observaciones'
+}
 
 function mensajeDe(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -66,12 +89,31 @@ export function crearCola(dep: {
     if (!cliente.rut.trim()) return detener(envio.id, MOTIVO_SIN_RUT)
     if (cliente.archivado) return detener(envio.id, MOTIVO_ARCHIVADO)
 
-    const marcarTarea = (): void =>
-      repo.marcarTareaDeObligacion(cliente.id, envio.periodo, envio.tipo, dep.quien())
+    // Se llama con la fila ya escrita: si marcar falla, la fila queda como está y el fallo queda
+    // en el registro.
+    const marcarTarea = (): void => {
+      try {
+        repo.marcarTareaDeObligacion(cliente.id, envio.periodo, envio.tipo, dep.quien())
+      } catch (error) {
+        registrar(
+          'error',
+          `No pude marcar la tarea ${envio.tipo} ${envio.periodo} del envío`,
+          error
+        )
+      }
+    }
     // Desde que la receta avisa que va a hacer el clic que envía, ya no se sabe si llegó.
     let yaSePresiono = false
 
-    repo.actualizarEnvio(envio.id, { estado: 'en_curso' })
+    // Nada de un intento anterior queda a la vista mientras se vuelve a intentar.
+    repo.actualizarEnvio(envio.id, {
+      estado: 'en_curso',
+      archivo: '',
+      trabajadores: 0,
+      comprobante: '',
+      idSitio: '',
+      estadoSitio: null
+    })
     try {
       const ctx: Contexto = {
         cliente,
@@ -85,7 +127,17 @@ export function crearCola(dep: {
       }
 
       const estadoSitio = await dep.recetas.subir.estadoDelMes(ctx)
+      if (!ESTADOS_SITIO.includes(estadoSitio)) return detener(envio.id, MOTIVO_ESTADO_DESCONOCIDO)
       if (estadoSitio !== 'sin_declarar') {
+        // Una prueba no deja registro de que el mes estaba cargado ni marca la tarea.
+        if (soloProbar) {
+          repo.actualizarEnvio(envio.id, {
+            estado: 'probado',
+            estadoSitio,
+            motivo: `La DT dice que este mes ya está cargado (${NOMBRE_CARGADO[estadoSitio]}).`
+          })
+          return
+        }
         repo.actualizarEnvio(envio.id, { estado: 'ya_estaba', estadoSitio })
         marcarTarea()
         return
@@ -99,7 +151,11 @@ export function crearCola(dep: {
 
       const subida = await dep.recetas.subir.subir(ctx, archivo)
       if (subida === null && soloProbar) {
-        repo.actualizarEnvio(envio.id, { estado: 'probado' })
+        // Si la receta avisó que iba a apretar enviar, una prueba ya no puede darse por probada.
+        repo.actualizarEnvio(
+          envio.id,
+          yaSePresiono ? { estado: 'revisar', motivo: MOTIVO_PRUEBA_APRETO } : { estado: 'probado' }
+        )
         return
       }
       // Sin número de envío y comprobante guardado nunca se da por enviado.
@@ -130,7 +186,9 @@ export function crearCola(dep: {
       marcarTarea()
     } catch (error) {
       const mensaje = mensajeDe(error)
-      if (yaSePresiono)
+      if (yaSePresiono && soloProbar)
+        repo.actualizarEnvio(envio.id, { estado: 'revisar', motivo: MOTIVO_PRUEBA_APRETO })
+      else if (yaSePresiono)
         repo.actualizarEnvio(envio.id, {
           estado: 'revisar',
           motivo: 'No se sabe si el envío llegó: ' + mensaje

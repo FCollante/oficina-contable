@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest'
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest'
 import { abrirBase } from '../db/conexion'
 import { Repositorio } from '../db/repositorio'
 import { clienteVacio, type ClienteNuevo } from '../../shared/tipos'
@@ -46,6 +46,10 @@ beforeEach(async () => {
       cerrados++
     }
   })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 function crear(): Cola {
@@ -207,6 +211,66 @@ describe('cola de envíos', () => {
     expect(llamadas).toEqual(['estadoDelMes Ferretería López'])
   })
 
+  it('si el sitio dice un estado que no se conoce se detiene y no marca la tarea', async () => {
+    const c = empresa('Ferretería López')
+    estadoDelMes = async () => 'Declarado' as unknown as EstadoSitio
+    await correr([c])
+    expect(envioDe(c)).toMatchObject({
+      estado: 'detenido',
+      motivo: 'No pude leer en la DT si este mes ya está cargado.'
+    })
+    expect(tareaHecha(c)).toBe(false)
+    expect(llamadas).toEqual(['estadoDelMes Ferretería López'])
+  })
+
+  it('con soloProbar un mes ya cargado queda probado con lo que dijo el sitio y no marca la tarea', async () => {
+    const casos = [
+      ['en_proceso', 'En proceso'],
+      ['declarado', 'Declarado'],
+      ['con_observaciones', 'Con observaciones']
+    ] as const
+    const ids = casos.map(([estado]) => empresa(`Empresa ${estado}`))
+    estadoDelMes = async (ctx) => casos[ids.indexOf(ctx.cliente.id)][0]
+    await correr(ids, true)
+    casos.forEach(([estado, nombre], i) => {
+      expect(envioDe(ids[i])).toMatchObject({
+        estado: 'probado',
+        estadoSitio: estado,
+        motivo: `La DT dice que este mes ya está cargado (${nombre}).`
+      })
+      expect(tareaHecha(ids[i])).toBe(false)
+    })
+    expect(llamadas.every((l) => l.startsWith('estadoDelMes'))).toBe(true)
+  })
+
+  it('al pasar a en_curso borra lo que quedó de un intento anterior', async () => {
+    const c = empresa('Ferretería López')
+    const e = repo.prepararEnvio(c, 'LRE', PERIODO)
+    repo.actualizarEnvio(e.id, {
+      estado: 'detenido',
+      motivo: 'de antes',
+      archivo: 'C:/viejo/lre.csv',
+      trabajadores: 9,
+      comprobante: 'C:/viejo/c.png',
+      idSitio: '111',
+      estadoSitio: 'declarado'
+    })
+    let durante: ReturnType<typeof envioDe> | null = null
+    estadoDelMes = async () => {
+      durante = envioDe(c)
+      throw new ErrorReceta('No pude ver en qué estado está el mes en la DT.')
+    }
+    await correr([c])
+    expect(durante).toMatchObject({
+      estado: 'en_curso',
+      archivo: '',
+      trabajadores: 0,
+      comprobante: '',
+      idSitio: '',
+      estadoSitio: null
+    })
+  })
+
   it('4. si el archivo exportado tiene errores se detiene con los tres primeros y no sube', async () => {
     const c = empresa('Ferretería López')
     contenido = LRE_MALO
@@ -280,6 +344,40 @@ describe('cola de envíos', () => {
     expect(envioDe(c).estado).toBe('probado')
     expect(tareaHecha(c)).toBe(false)
     expect(cola.avance().soloProbar).toBe(true)
+  })
+
+  it('con soloProbar, si la receta llegó a apretar enviar nunca queda probado', async () => {
+    const devuelve = empresa('Devuelve nada')
+    const falla = empresa('Falla')
+    subir = async (ctx) => {
+      ctx.voyAEnviar()
+      if (ctx.cliente.id === falla) throw new ErrorReceta('La página no respondió.')
+      return null
+    }
+    await correr([devuelve, falla], true)
+    for (const id of [devuelve, falla]) {
+      expect(envioDe(id)).toMatchObject({
+        estado: 'revisar',
+        motivo: 'El modo de prueba llegó a apretar enviar. Revisa en la DT si quedó cargado.'
+      })
+      expect(tareaHecha(id)).toBe(false)
+    }
+  })
+
+  it('si marcar la tarea falla después de enviar, la fila sigue enviado y queda en el registro', async () => {
+    const consola = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const c = empresa('Ferretería López')
+    repo.marcarTareaDeObligacion = () => {
+      throw new Error('no se pudo escribir la tarea')
+    }
+    await correr([c])
+    expect(envioDe(c)).toMatchObject({
+      estado: 'enviado',
+      motivo: '',
+      idSitio: '987654',
+      comprobante: `C:/clientes/Ferretería López/${PERIODO}/comprobante.pdf`
+    })
+    expect(consola).toHaveBeenCalledWith(expect.stringContaining('no se pudo escribir la tarea'))
   })
 
   it('6. un error después de voyAEnviar queda revisar', async () => {
