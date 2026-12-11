@@ -403,3 +403,29 @@ Pantalla (`Envios.tsx`), siguiendo el boceto de la sección 6 del diseño:
 - "Revisar resultados" (leer Declarado / Con observaciones hasta 48 horas después y bajar el informe).
 - Abrir la pantalla Envíos a la usuaria y actualizar el README.
 - Primer envío real con una empresa y un mes que ella autorice.
+
+## Pendiente tras la revisión final de la parte 1 (2026-12-11)
+
+**Obligatorio antes de mostrarle la pantalla Envíos a ella:**
+
+- Una fila "Revisar en la DT" no se puede resolver. El diseño dice que reintentar la resuelve mirando el sitio: agregar una acción manual que solo corra `estadoDelMes` y deje la fila en `ya_estaba` (marcando el paso) si el mes está cargado, o en `detenido` con un motivo claro si dice "Sin Declarar".
+- La pantalla solo muestra filas de candidatos: si se archiva el cliente o desaparece su tarea LRE, su fila (incluida una "revisar" o una en curso) deja de verse. Mostrar también los envíos que no están entre los candidatos, sin casilla.
+- Si ella borra el paso de la plantilla ligado a la obligación LRE, Envíos queda vacío; el diseño dice que el envío debe funcionar igual.
+
+**Para las recetas reales:**
+
+- Errores del navegador en inglés llegan a la pantalla como "Algo falló: …" (por ejemplo, al cerrar la ventana de Edge). Traducirlos a palabras de ella.
+- La receta de subida debe volver a mirar, en la fila del mes correcto y no en toda la página, que diga "Sin Declarar" justo antes de `voyAEnviar()`.
+- Revisar el nombre sugerido del archivo de KAME (`empleador_aaaamm`) contra la empresa y el mes.
+- Normalizar el RUN de la Clave Única guardado (se guarda tal como se escribió).
+- Confirmar con un archivo real de KAME que la columna del RUT trae el código `(1101)`.
+
+**Mejoras menores:**
+
+- Preguntar antes de cerrar el programa o reiniciar por una actualización con un envío en curso.
+- Cargar `playwright-core` solo cuando se abre el navegador, no en cada inicio.
+- Mover el tipo `Avance` a `src/shared/envios.ts`.
+- "1 empresas" en el cuadro de confirmación.
+- Si la corrida entera falla, mostrarlo en pantalla y no solo en el registro.
+- Si falla el guardado del propio estado `enviado`, la fila queda como "revisar" aunque el envío se confirmó.
+- Pruebas más finas de `revisarLre` (mensajes exactos, línea en blanco al medio).
