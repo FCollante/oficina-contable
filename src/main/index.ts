@@ -143,7 +143,12 @@ async function iniciar(): Promise<void> {
       const api = crearApi(repo, {
         ...crearApiArchivos(repo),
         ...crearApiRespaldos(repo, base),
-        ...crearApiEnvios({ repo, cola, abrirRuta: (ruta) => shell.openPath(ruta) })
+        ...crearApiEnvios({
+          repo,
+          cola,
+          abrirRuta: (ruta) => shell.openPath(ruta),
+          hoyDe: hoyLocal
+        })
       })
       api.exportarEstadoMes = crearExportarEstado(() => api.panelHoy())
       api.exportarCobranza = crearExportarCobranza((periodo) => api.cobranza(periodo))

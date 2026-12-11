@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'fs'
 import { join, normalize, resolve, sep } from 'path'
 import type { Api } from '../../shared/api'
 import { candidatos, type TipoEnvio } from '../../shared/envios'
+import { periodoAnterior } from '../../shared/fechas'
 import type { Repositorio } from '../db/repositorio'
 import { ErrorUsuaria } from '../errores'
 import { registrar } from '../log'
@@ -38,21 +39,31 @@ function revisarTipo(tipo: unknown): TipoEnvio {
 /**
  * El repositorio que usa la cola: cada cambio de un envío (y la tarea que marca) se escribe a disco
  * al tiro. Así un corte de luz no borra lo que ya se mandó a la DT.
+ *
+ * Si guardar falla (por ejemplo, el antivirus tiene tomado el archivo), la corrida sigue igual: el
+ * cambio queda en memoria y pendiente, y el próximo guardado lo vuelve a intentar.
  */
 export function conGuardado(repo: Repositorio, guardar: () => void): Repositorio {
+  const intentarGuardar = (): void => {
+    try {
+      guardar()
+    } catch (e) {
+      registrar('error', 'No pude guardar el avance del envío', e)
+    }
+  }
   const conEscritura: Repositorio = Object.create(repo)
   conEscritura.prepararEnvio = (...a) => {
     const envio = repo.prepararEnvio(...a)
-    guardar()
+    intentarGuardar()
     return envio
   }
   conEscritura.actualizarEnvio = (...a) => {
     repo.actualizarEnvio(...a)
-    guardar()
+    intentarGuardar()
   }
   conEscritura.marcarTareaDeObligacion = (...a) => {
     repo.marcarTareaDeObligacion(...a)
-    guardar()
+    intentarGuardar()
   }
   return conEscritura
 }
@@ -97,15 +108,19 @@ export function crearApiEnvios(dep: {
   cola: Cola | null
   /** Como shell.openPath: devuelve '' si abrió, o el texto del error. */
   abrirRuta(ruta: string): Promise<string>
+  /** El día de hoy, "YYYY-MM-DD" (en el programa, hoyLocal de ipc.ts). Se inyecta para las pruebas. */
+  hoyDe(): string
 }): Partial<Api> {
-  const { repo, cola } = dep
+  const { repo, cola, hoyDe } = dep
   return {
     enviosDisponibles: async () => cola !== null,
 
     candidatosEnvio: async (tipo, periodo) => {
       const t = revisarTipo(tipo)
       const p = revisarPeriodo(periodo)
-      repo.asegurarTareas(p)
+      // Solo el mes de trabajo (el mismo que crea Hoy) se completa con sus tareas. Mirar otro mes
+      // no puede crear ni borrar tareas: eso cambiaría la lista de pendientes de Hoy.
+      if (p === periodoAnterior(hoyDe())) repo.asegurarTareas(p)
       return {
         candidatos: candidatos(repo.listarClientes(), repo.tareasDe(p), t),
         envios: repo.enviosDe(t, p)

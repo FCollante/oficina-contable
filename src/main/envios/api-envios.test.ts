@@ -6,10 +6,12 @@ import { abrirBase } from '../db/conexion'
 import { Repositorio } from '../db/repositorio'
 import { clienteVacio } from '../../shared/tipos'
 import { ErrorUsuaria } from '../errores'
-import type { Cola } from './cola'
+import { crearCola, type Cola } from './cola'
 import { conGuardado, crearApiEnvios, enModoPractica, servirPractica } from './api-envios'
 
 const PERIODO = '2026-11'
+/** Con este día, el mes de trabajo (el que ya crea Hoy) es PERIODO. */
+const HOY = '2026-12-10'
 
 let repo: Repositorio
 let abiertas: string[]
@@ -60,7 +62,8 @@ function api(cola: Cola | null): ReturnType<typeof crearApiEnvios> {
     abrirRuta: async (ruta) => {
       abiertas.push(ruta)
       return errorAlAbrir
-    }
+    },
+    hoyDe: () => HOY
   })
 }
 
@@ -102,7 +105,7 @@ describe('crearApiEnvios', () => {
       )
   })
 
-  it('candidatosEnvio crea las tareas del mes y devuelve candidatos y envíos de ese mes', async () => {
+  it('candidatosEnvio del mes de trabajo lista candidatos en una base nueva y los envíos de ese mes', async () => {
     const id = empresa('Ferretería Inventada')
     const r1 = await api(colaFalsa()).candidatosEnvio!('LRE', PERIODO)
     expect(r1.candidatos.map((c) => c.clienteId)).toEqual([id])
@@ -112,6 +115,21 @@ describe('crearApiEnvios', () => {
     repo.prepararEnvio(id, 'LRE', '2026-10')
     const r2 = await api(colaFalsa()).candidatosEnvio!('LRE', PERIODO)
     expect(r2.envios.map((e) => e.periodo)).toEqual([PERIODO])
+  })
+
+  it('mirar un mes anterior no crea ni borra tareas', async () => {
+    const id = empresa('Ferretería Inventada')
+    const r = await api(colaFalsa()).candidatosEnvio!('LRE', '2025-06')
+    expect(r.candidatos).toEqual([])
+    expect(repo.tareasDe('2025-06')).toEqual([])
+
+    // Un mes que ya tiene tareas se lee tal cual, sin tocarlas.
+    repo.asegurarTareas('2026-10')
+    const antes = repo.tareasDe('2026-10')
+    repo.guardarCliente({ ...repo.obtenerCliente(id)!, servicios: [] })
+    const r2 = await api(colaFalsa()).candidatosEnvio!('LRE', '2026-10')
+    expect(r2.candidatos.map((c) => c.clienteId)).toEqual([id])
+    expect(repo.tareasDe('2026-10')).toEqual(antes)
   })
 
   it('iniciarEnvios con lista vacía lanza "Elige al menos una empresa."', async () => {
@@ -223,6 +241,49 @@ describe('conGuardado', () => {
     expect(repo.obtenerEnvio(envio.id)?.estado).toBe('en_curso')
     expect(r.listarClientes().map((c) => c.id)).toEqual([id])
     expect(guardados).toBe(3)
+  })
+})
+
+describe('conGuardado con un guardado que falla', () => {
+  it('la corrida sigue y los resultados quedan bien; el fallo queda en el registro', async () => {
+    const consola = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const ids = [empresa('Ferretería Inventada'), empresa('Panadería Inventada')]
+    repo.asegurarTareas(PERIODO)
+    const LRE =
+      'Rut trabajador(1101);Fecha inicio contrato(1102);Sueldo(2101);Total haberes(5210)\n' +
+      '11111111-1;01/03/2020;850000;850000\n22222222-2;15/07/2022;600000;600000\n'
+    const cola = crearCola({
+      repo: conGuardado(repo, () => {
+        throw new Error("EPERM: operation not permitted, rename 'datos.sqlite.tmp'")
+      }),
+      recetas: {
+        exportar: { exportar: async (ctx) => `${ctx.carpeta}/lre.csv` },
+        subir: {
+          estadoDelMes: async () => 'sin_declarar',
+          subir: async (ctx) => {
+            ctx.voyAEnviar()
+            return { idSitio: '43', trabajadores: 2, comprobante: `${ctx.carpeta}/c.png` }
+          }
+        }
+      },
+      abrirNavegador: async () => ({ pagina: null, cerrar: async () => undefined }),
+      carpetaDe: (c, periodo) => `C:/clientes/${c.nombre}/${periodo}`,
+      leerArchivo: () => new TextEncoder().encode(LRE),
+      quien: () => 'Prueba',
+      pausa: async () => undefined
+    })
+    await cola.iniciar({ tipo: 'LRE', periodo: PERIODO, clienteIds: ids, soloProbar: false })
+
+    const envios = cola.avance().envios
+    expect(envios.map((e) => [e.estado, e.motivo, e.comprobante])).toEqual([
+      ['enviado', '', 'C:/clientes/Ferretería Inventada/2026-11/c.png'],
+      ['enviado', '', 'C:/clientes/Panadería Inventada/2026-11/c.png']
+    ])
+    for (const id of ids)
+      expect(repo.tareasDe(PERIODO, id).find((t) => t.obligacion === 'LRE')?.hechoEn).not.toBeNull()
+    expect(consola).toHaveBeenCalledWith(
+      expect.stringContaining('No pude guardar el avance del envío')
+    )
   })
 })
 
