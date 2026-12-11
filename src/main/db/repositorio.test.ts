@@ -3,6 +3,7 @@ import { mkdtempSync, existsSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { abrirBase } from './conexion'
+import { migrar } from './migraciones'
 import { Repositorio } from './repositorio'
 import { clienteVacio, type ClienteNuevo } from '../../shared/tipos'
 
@@ -213,5 +214,100 @@ describe('cobranza de honorarios', () => {
     repo.asegurarCobros('2026-12')
     expect(repo.cobrosDe('2026-11')[0].monto).toBe(50000)
     expect(repo.cobrosDe('2026-12')[0].monto).toBe(70000)
+  })
+})
+
+describe('envíos', () => {
+  const MOTIVO_EN_CURSO = 'El programa se cerró mientras enviaba. Revisa en la DT si quedó cargado.'
+  const MOTIVO_EN_ESPERA = 'El programa se cerró antes de llegar a esta empresa.'
+
+  function empresa(nombre = 'Ferretería López'): number {
+    return repo.guardarCliente(
+      nuevo({ nombre, servicios: ['remuneraciones'], tieneTrabajadores: true, nTrabajadores: 8 })
+    )
+  }
+
+  it('prepararEnvio dos veces devuelve la misma fila', () => {
+    const c = empresa()
+    const a = repo.prepararEnvio(c, 'LRE', '2026-11')
+    const b = repo.prepararEnvio(c, 'LRE', '2026-11')
+    expect(b.id).toBe(a.id)
+    expect(a).toMatchObject({ clienteId: c, tipo: 'LRE', periodo: '2026-11', estado: 'en_espera' })
+    expect(a.estadoSitio).toBeNull()
+    expect(repo.enviosDe('LRE', '2026-11')).toHaveLength(1)
+    expect(repo.enviosDe('LRE', '2026-10')).toHaveLength(0)
+  })
+  it('sobre una fila detenida la deja en espera y sin motivo', () => {
+    const c = empresa()
+    const e = repo.prepararEnvio(c, 'LRE', '2026-11')
+    repo.actualizarEnvio(e.id, { estado: 'detenido', motivo: 'Se detuvo', archivo: 'a.xlsx' })
+    const otra = repo.prepararEnvio(c, 'LRE', '2026-11')
+    expect(otra.id).toBe(e.id)
+    expect(otra.estado).toBe('en_espera')
+    expect(otra.motivo).toBe('')
+  })
+  it('no cambia las filas enviado, ya_estaba ni revisar', () => {
+    for (const estado of ['enviado', 'ya_estaba', 'revisar'] as const) {
+      const c = empresa(`Empresa ${estado}`)
+      const e = repo.prepararEnvio(c, 'LRE', '2026-11')
+      repo.actualizarEnvio(e.id, { estado, motivo: 'algo', idSitio: '123', trabajadores: 7 })
+      const antes = repo.obtenerEnvio(e.id)
+      expect(repo.prepararEnvio(c, 'LRE', '2026-11')).toEqual(antes)
+    }
+  })
+  it('actualizarEnvio guarda los cambios y obtenerEnvio los lee', () => {
+    const e = repo.prepararEnvio(empresa(), 'LRE', '2026-11')
+    repo.actualizarEnvio(e.id, {
+      estado: 'enviado',
+      comprobante: 'c.pdf',
+      estadoSitio: 'declarado',
+      trabajadores: 8
+    })
+    expect(repo.obtenerEnvio(e.id)).toMatchObject({
+      estado: 'enviado',
+      comprobante: 'c.pdf',
+      estadoSitio: 'declarado',
+      trabajadores: 8
+    })
+    expect(repo.obtenerEnvio(9999)).toBeNull()
+  })
+  it('cerrarHuerfanos pasa en_curso a revisar y en_espera a detenido', () => {
+    const a = repo.prepararEnvio(empresa('A'), 'LRE', '2026-11')
+    const b = repo.prepararEnvio(empresa('B'), 'LRE', '2026-11')
+    const c = repo.prepararEnvio(empresa('C'), 'LRE', '2026-11')
+    repo.actualizarEnvio(a.id, { estado: 'en_curso' })
+    repo.actualizarEnvio(c.id, { estado: 'enviado' })
+    expect(repo.cerrarHuerfanos()).toBe(2)
+    expect(repo.obtenerEnvio(a.id)).toMatchObject({ estado: 'revisar', motivo: MOTIVO_EN_CURSO })
+    expect(repo.obtenerEnvio(b.id)).toMatchObject({
+      estado: 'detenido',
+      motivo: MOTIVO_EN_ESPERA
+    })
+    expect(repo.obtenerEnvio(c.id)!.estado).toBe('enviado')
+    expect(repo.cerrarHuerfanos()).toBe(0)
+  })
+  it('marcarTareaDeObligacion marca la tarea LRE y no pisa una ya hecha', () => {
+    const c = empresa()
+    repo.asegurarTareas('2026-11')
+    repo.marcarTareaDeObligacion(c, '2026-11', 'LRE', 'Ana')
+    const t = repo.tareasDe('2026-11', c).find((x) => x.obligacion === 'LRE')!
+    expect(t.hechoEn).not.toBeNull()
+    expect(t.hechoPor).toBe('Ana')
+    repo.marcarTareaDeObligacion(c, '2026-11', 'LRE', 'Beto')
+    const otra = repo.tareasDe('2026-11', c).find((x) => x.obligacion === 'LRE')!
+    expect(otra.hechoEn).toBe(t.hechoEn)
+    expect(otra.hechoPor).toBe('Ana')
+    expect(() => repo.marcarTareaDeObligacion(c, '2026-10', 'LRE', 'Ana')).not.toThrow()
+  })
+  it('una base con las tres migraciones anteriores migra sin perder clientes', async () => {
+    const base = await abrirBase(null)
+    const db = base.db
+    db.run('DROP TABLE envios')
+    db.run('PRAGMA user_version = 3')
+    db.run("INSERT INTO clientes (nombre, rut) VALUES ('Panadería Soto', '76.086.428-5')")
+    migrar(db)
+    expect(Number(db.exec('PRAGMA user_version')[0].values[0][0])).toBe(4)
+    expect(db.exec('SELECT COUNT(*) FROM clientes')[0].values[0][0]).toBe(1)
+    expect(db.exec('SELECT COUNT(*) FROM envios')[0].values[0][0]).toBe(0)
   })
 })

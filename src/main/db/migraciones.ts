@@ -103,6 +103,21 @@ const MIGRACIONES: ((db: Database) => void)[] = [
         PRIMARY KEY (cliente_id, periodo)
       );
     `)
+  },
+  (db) => {
+    db.run(`
+      CREATE TABLE envios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cliente_id INTEGER NOT NULL REFERENCES clientes(id),
+        tipo TEXT NOT NULL, periodo TEXT NOT NULL,
+        estado TEXT NOT NULL, motivo TEXT NOT NULL DEFAULT '',
+        archivo TEXT NOT NULL DEFAULT '', comprobante TEXT NOT NULL DEFAULT '',
+        id_sitio TEXT NOT NULL DEFAULT '', trabajadores INTEGER NOT NULL DEFAULT 0,
+        estado_sitio TEXT,
+        actualizado_en TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+        UNIQUE (cliente_id, tipo, periodo)
+      );
+    `)
   }
 ]
 

@@ -5,6 +5,7 @@ import { pasosAplicables } from '../../shared/obligaciones'
 import { feriadosDelAnio, type Feriado } from '../../shared/feriados'
 import type { ClaveResumen, MesHistorial } from '../../shared/api'
 import { compararNombres } from '../../shared/orden'
+import type { Envio, EstadoEnvio, EstadoSitio, TipoEnvio } from '../../shared/envios'
 import type {
   Cliente,
   ClienteNuevo,
@@ -56,11 +57,32 @@ function aTarea(f: Fila): Tarea {
   }
 }
 
+function aEnvio(f: Fila): Envio {
+  return {
+    id: Number(f.id),
+    clienteId: Number(f.cliente_id),
+    tipo: String(f.tipo) as TipoEnvio,
+    periodo: String(f.periodo),
+    estado: String(f.estado) as EstadoEnvio,
+    motivo: String(f.motivo),
+    archivo: String(f.archivo),
+    comprobante: String(f.comprobante),
+    idSitio: String(f.id_sitio),
+    trabajadores: Number(f.trabajadores),
+    estadoSitio: (f.estado_sitio as EstadoSitio | null) ?? null,
+    actualizadoEn: String(f.actualizado_en)
+  }
+}
+
 function ahora(): string {
   const d = new Date()
   const p = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
+
+const AHORA_SQL = "datetime('now','localtime')"
+const MOTIVO_EN_CURSO = 'El programa se cerró mientras enviaba. Revisa en la DT si quedó cargado.'
+const MOTIVO_EN_ESPERA = 'El programa se cerró antes de llegar a esta empresa.'
 
 export class Repositorio {
   constructor(private base: Base) {}
@@ -475,6 +497,110 @@ export class Repositorio {
         id
       ])
     else this.ejecutar('UPDATE tareas SET hecho_en = NULL, hecho_por = NULL WHERE id = ?', [id])
+  }
+
+  /** Marca hecha la tarea del cliente y período con esa obligación, si existe y no está hecha. */
+  marcarTareaDeObligacion(
+    clienteId: number,
+    periodo: string,
+    obligacion: CodigoObligacion,
+    quien: string
+  ): void {
+    this.ejecutar(
+      `UPDATE tareas SET hecho_en = ?, hecho_por = ?
+       WHERE cliente_id = ? AND periodo = ? AND obligacion = ? AND hecho_en IS NULL`,
+      [ahora(), quien, clienteId, periodo, obligacion]
+    )
+  }
+
+  // ---------- Envíos ----------
+
+  /**
+   * Crea o reutiliza la fila (única por cliente, tipo y período) y la deja en_espera. No toca filas
+   * enviado / ya_estaba / revisar: devuelve la existente tal cual.
+   */
+  prepararEnvio(clienteId: number, tipo: TipoEnvio, periodo: string): Envio {
+    const buscar = (): Envio | null => {
+      const f = this.consultar(
+        'SELECT * FROM envios WHERE cliente_id = ? AND tipo = ? AND periodo = ?',
+        [clienteId, tipo, periodo]
+      )[0]
+      return f ? aEnvio(f) : null
+    }
+    const existente = buscar()
+    if (!existente) {
+      this.ejecutar('INSERT INTO envios (cliente_id, tipo, periodo, estado) VALUES (?, ?, ?, ?)', [
+        clienteId,
+        tipo,
+        periodo,
+        'en_espera'
+      ])
+      return this.obtenerEnvio(this.ultimoId())!
+    }
+    if (
+      existente.estado === 'enviado' ||
+      existente.estado === 'ya_estaba' ||
+      existente.estado === 'revisar'
+    )
+      return existente
+    this.ejecutar(
+      `UPDATE envios SET estado = 'en_espera', motivo = '', actualizado_en = ${AHORA_SQL} WHERE id = ?`,
+      [existente.id]
+    )
+    return this.obtenerEnvio(existente.id)!
+  }
+
+  actualizarEnvio(
+    id: number,
+    cambios: Partial<Omit<Envio, 'id' | 'clienteId' | 'tipo' | 'periodo' | 'actualizadoEn'>>
+  ): void {
+    const columnas: Record<string, string> = {
+      estado: 'estado',
+      motivo: 'motivo',
+      archivo: 'archivo',
+      comprobante: 'comprobante',
+      idSitio: 'id_sitio',
+      trabajadores: 'trabajadores',
+      estadoSitio: 'estado_sitio'
+    }
+    const sets: string[] = []
+    const params: SqlValue[] = []
+    for (const [campo, columna] of Object.entries(columnas)) {
+      const valor = (cambios as Record<string, SqlValue | undefined>)[campo]
+      if (valor === undefined) continue
+      sets.push(`${columna} = ?`)
+      params.push(valor)
+    }
+    sets.push(`actualizado_en = ${AHORA_SQL}`)
+    this.ejecutar(`UPDATE envios SET ${sets.join(', ')} WHERE id = ?`, [...params, id])
+  }
+
+  enviosDe(tipo: TipoEnvio, periodo: string): Envio[] {
+    return this.consultar('SELECT * FROM envios WHERE tipo = ? AND periodo = ? ORDER BY id', [
+      tipo,
+      periodo
+    ]).map(aEnvio)
+  }
+
+  obtenerEnvio(id: number): Envio | null {
+    const f = this.consultar('SELECT * FROM envios WHERE id = ?', [id])[0]
+    return f ? aEnvio(f) : null
+  }
+
+  /** Al abrir el programa: todo lo en_curso pasa a revisar con motivo fijo; lo en_espera pasa a detenido. Devuelve cuántos cambió. */
+  cerrarHuerfanos(): number {
+    let cambiados = 0
+    for (const [antes, despues, motivo] of [
+      ['en_curso', 'revisar', MOTIVO_EN_CURSO],
+      ['en_espera', 'detenido', MOTIVO_EN_ESPERA]
+    ]) {
+      this.ejecutar(
+        `UPDATE envios SET estado = ?, motivo = ?, actualizado_en = ${AHORA_SQL} WHERE estado = ?`,
+        [despues, motivo, antes]
+      )
+      cambiados += this.base.db.getRowsModified()
+    }
+    return cambiados
   }
 
   // ---------- Ajustes ----------
