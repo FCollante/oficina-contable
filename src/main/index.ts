@@ -142,7 +142,7 @@ async function iniciar(): Promise<void> {
       }
       const api = crearApi(repo, {
         ...crearApiArchivos(repo),
-        ...crearApiRespaldos(repo, base),
+        ...crearApiRespaldos(repo, base, () => cola?.avance().corriendo ?? false),
         ...crearApiEnvios({
           repo,
           cola,

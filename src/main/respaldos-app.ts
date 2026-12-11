@@ -64,7 +64,12 @@ export function iniciarRespaldoAutomatico(repo: Repositorio, base: Base): void {
   })
 }
 
-export function crearApiRespaldos(repo: Repositorio, base: Base): Partial<Api> {
+/** `corriendo`: si hay un envío en curso (restaurar en medio de uno perdería su registro). */
+export function crearApiRespaldos(
+  repo: Repositorio,
+  base: Base,
+  corriendo: () => boolean
+): Partial<Api> {
   return {
     listarRespaldos: async () => listarRespaldos(carpetaRespaldos(repo)),
     respaldarAhora: async () => {
@@ -79,6 +84,10 @@ export function crearApiRespaldos(repo: Repositorio, base: Base): Partial<Api> {
       }
     },
     restaurarRespaldo: async (ruta) => {
+      if (corriendo())
+        throw new ErrorUsuaria(
+          'Hay un envío en curso. Espera a que termine o cancélalo antes de restaurar.'
+        )
       if (!listarRespaldos(carpetaRespaldos(repo)).some((r) => r.ruta === ruta))
         throw new ErrorUsuaria('Ese respaldo ya no está en la carpeta de respaldos.')
       try {
