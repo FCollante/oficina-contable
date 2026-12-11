@@ -5,7 +5,19 @@ import icon from '../../resources/icon.png?asset'
 import { crearApi, hoyLocal, registrarIpc } from './ipc'
 import { bajarIndicadores } from './indicadores'
 import type { Api, Indicadores } from '../shared/api'
-import { crearApiArchivos, crearExportarCobranza, crearExportarEstado } from './archivos'
+import {
+  carpetaCliente,
+  crearApiArchivos,
+  crearExportarCobranza,
+  crearExportarEstado
+} from './archivos'
+import { mkdirSync, readFileSync } from 'fs'
+import { crearCola, type Cola } from './envios/cola'
+import { abrirNavegador } from './envios/navegador'
+import { recetasDePractica } from './envios/recetas/practica'
+import { conGuardado, crearApiEnvios, enModoPractica, servirPractica } from './envios/api-envios'
+import type { Repositorio } from './db/repositorio'
+import type { Base } from './db/conexion'
 import { crearSesion } from './sesion'
 import { avisoDelDia } from '../shared/avisos'
 import {
@@ -77,6 +89,26 @@ El archivo dañado quedó guardado aparte por si acaso.`,
   })
 }
 
+/** Pausa entre una empresa y la siguiente, para no apurar a los sitios. */
+const PAUSA_ENTRE_EMPRESAS_MS = 2000
+
+/** La cola de envíos con las recetas de `urlRecetas` (por ahora solo el sitio de práctica). */
+function crearColaEnvios(repo: Repositorio, base: Base, urlRecetas: string): Cola {
+  return crearCola({
+    repo: conGuardado(repo, () => base.guardarSiCambio()),
+    recetas: recetasDePractica(urlRecetas),
+    abrirNavegador: () => abrirNavegador(join(app.getPath('userData'), 'navegador')),
+    carpetaDe: (cliente, periodo) => {
+      const carpeta = join(carpetaCliente(repo, cliente.id), periodo, 'LRE')
+      mkdirSync(carpeta, { recursive: true })
+      return carpeta
+    },
+    leerArchivo: (ruta) => readFileSync(ruta),
+    quien: () => repo.ajuste('nombreUsuaria') || 'Oficina',
+    pausa: () => new Promise((listo) => setTimeout(listo, PAUSA_ENTRE_EMPRESAS_MS))
+  })
+}
+
 async function iniciar(): Promise<void> {
   const carpetaDatos = app.getPath('userData')
   iniciarRegistro(join(carpetaDatos, 'registro.log'))
@@ -88,13 +120,31 @@ async function iniciar(): Promise<void> {
   let guardarSiCambio = (): void => undefined
   let avisoPendiente: string | null | undefined
 
+  // Sin recetas reales todavía: los envíos solo existen en modo práctica, contra un sitio local.
+  const urlPractica = enModoPractica()
+    ? (await servirPractica(join(__dirname, '../../resources/practica'))).url
+    : null
+  /** Una sola cola por programa: ella es la que impide dos corridas a la vez. */
+  let cola: Cola | null = null
+
   const sesion = crearSesion({
     ruta: join(carpetaDatos, 'datos.sqlite'),
     carpetas: (repo) => [
       ...new Set([...(repo ? [carpetaRespaldos(repo)] : []), ...carpetasParaRecuperar()])
     ],
     alAbrir: ({ base, repo }) => {
-      const api = crearApi(repo, { ...crearApiArchivos(repo), ...crearApiRespaldos(repo, base) })
+      // Si los datos se vuelven a abrir con una corrida viva, se sigue con esa misma cola y sus
+      // filas en curso no se tocan.
+      if (!cola?.avance().corriendo) {
+        // Lo que quedó a medias la última vez (se cortó la luz, se cerró el programa).
+        if (repo.cerrarHuerfanos() > 0) base.guardarSiCambio()
+        cola = urlPractica ? crearColaEnvios(repo, base, urlPractica) : null
+      }
+      const api = crearApi(repo, {
+        ...crearApiArchivos(repo),
+        ...crearApiRespaldos(repo, base),
+        ...crearApiEnvios({ repo, cola, abrirRuta: (ruta) => shell.openPath(ruta) })
+      })
       api.exportarEstadoMes = crearExportarEstado(() => api.panelHoy())
       api.exportarCobranza = crearExportarCobranza((periodo) => api.cobranza(periodo))
       // Indicadores del día: se bajan una vez al día y quedan guardados por si no hay internet.

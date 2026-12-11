@@ -1286,6 +1286,53 @@ textarea {
   font-weight: 700;
 }
 
+/* ---------- Envíos ---------- */
+.envios .barra-herramientas .casilla {
+  margin: 0;
+}
+
+.lista .fila-envio {
+  align-items: flex-start;
+}
+
+.lista .fila-envio > input[type='checkbox'] {
+  width: 26px;
+  height: 26px;
+  margin: 4px 0 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  accent-color: var(--verde);
+}
+
+.lista .fila-envio .estado,
+.lista .fila-envio .btn {
+  margin-top: 2px;
+}
+
+.fila-envio .motivo {
+  font-size: 16px;
+  margin-top: 4px;
+}
+
+.fila-envio .nota {
+  font-size: 16px;
+  margin-top: 4px;
+  color: var(--amarillo);
+}
+
+.lista .fila-envio.revisar {
+  background: var(--rojo-claro);
+  border-left: 6px solid var(--rojo);
+}
+
+.fila-envio.revisar .motivo {
+  color: var(--rojo);
+}
+
+.fila-envio.revisar .motivo.fuerte {
+  font-weight: 700;
+}
+
 /* ---------- Calendario ---------- */
 .calendario {
   display: grid;

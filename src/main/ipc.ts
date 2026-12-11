@@ -161,6 +161,18 @@ export function crearApi(
     exportarEstadoMes: noDisponible,
     exportarCobranza: noDisponible,
     abrirCarpetaCliente: noDisponible,
+    enviosDisponibles: async () => false,
+    candidatosEnvio: noDisponible,
+    iniciarEnvios: noDisponible,
+    avanceEnvios: async () => ({
+      corriendo: false,
+      tipo: null,
+      periodo: null,
+      soloProbar: false,
+      envios: []
+    }),
+    cancelarEnvios: async () => undefined,
+    abrirComprobante: noDisponible,
     estadoBloqueo: async () => ({ activo: false, bloqueado: false }),
     desbloquear: async () => ({ ok: true, conCodigo: false, codigoNuevo: null }),
     definirBloqueo: noDisponible,

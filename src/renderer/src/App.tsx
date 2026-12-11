@@ -23,16 +23,19 @@ import { FichaCliente } from './paginas/FichaCliente'
 import { Importar } from './paginas/Importar'
 import { Ajustes } from './paginas/Ajustes'
 import { Hoy } from './paginas/Hoy'
+import { Envios, IconoEnvios } from './paginas/Envios'
 
 const MINUTOS_SIN_USO = 10
 
-type Seccion = 'hoy' | 'calendario' | 'clientes' | 'cobranza' | 'herramientas' | 'ajustes'
+type Seccion =
+  'hoy' | 'calendario' | 'clientes' | 'cobranza' | 'envios' | 'herramientas' | 'ajustes'
 
 const SECCIONES: { pagina: Seccion; texto: string; icono: React.JSX.Element }[] = [
   { pagina: 'hoy', texto: 'Hoy', icono: <IconoHoy /> },
   { pagina: 'calendario', texto: 'Calendario', icono: <IconoCalendario /> },
   { pagina: 'clientes', texto: 'Clientes', icono: <IconoClientes /> },
   { pagina: 'cobranza', texto: 'Cobranza', icono: <IconoCobranza /> },
+  { pagina: 'envios', texto: 'Envíos', icono: <IconoEnvios /> },
   { pagina: 'herramientas', texto: 'Herramientas', icono: <IconoHerramientas /> },
   { pagina: 'ajustes', texto: 'Ajustes', icono: <IconoAjustes /> }
 ]
@@ -59,6 +62,8 @@ function Pagina({
       return <Calendario />
     case 'herramientas':
       return <Herramientas />
+    case 'envios':
+      return <Envios />
     default:
       return <Hoy />
   }
@@ -181,21 +186,53 @@ function App(): React.JSX.Element {
   useEffect(() => {
     if (!conClave) return
     let reloj: ReturnType<typeof setTimeout>
+    let vivo = true
     const reiniciar = (): void => {
       clearTimeout(reloj)
-      reloj = setTimeout(
-        () => window.api.bloquearAhora().then(revisarBloqueo),
+      const este = setTimeout(
+        async () => {
+          // Mientras corre un envío no se bloquea solo: se vuelve a contar.
+          const corriendo = await window.api
+            .avanceEnvios()
+            .then((a) => a.corriendo)
+            .catch(() => false)
+          // Si mientras tanto ella usó el programa (o ya se bloqueó), este reloj ya no manda.
+          if (!vivo || reloj !== este) return
+          if (corriendo) reiniciar()
+          else window.api.bloquearAhora().then(revisarBloqueo)
+        },
         MINUTOS_SIN_USO * 60 * 1000
       )
+      reloj = este
     }
     const eventos = ['mousemove', 'mousedown', 'keydown', 'wheel'] as const
     for (const e of eventos) window.addEventListener(e, reiniciar, { passive: true })
     reiniciar()
     return () => {
+      vivo = false
       clearTimeout(reloj)
       for (const e of eventos) window.removeEventListener(e, reiniciar)
     }
   }, [conClave])
+
+  // "Envíos" aparece en el menú solo si el programa tiene con qué enviar.
+  const [conEnvios, setConEnvios] = useState(false)
+  useEffect(() => {
+    if (!entro) return
+    window.api
+      .enviosDisponibles()
+      .then(setConEnvios)
+      .catch(() => setConEnvios(false))
+  }, [entro])
+
+  /** El candado cancela la corrida de forma ordenada (termina la empresa en curso) y bloquea. */
+  const bloquearAMano = (): void => {
+    window.api
+      .cancelarEnvios()
+      .catch(() => undefined)
+      .then(() => window.api.bloquearAhora())
+      .then(revisarBloqueo)
+  }
 
   const alDesbloquear = (): void => {
     revisarBloqueo()
@@ -225,7 +262,7 @@ function App(): React.JSX.Element {
               <small>Clientes y vencimientos</small>
             </span>
           </div>
-          {SECCIONES.map((s) => (
+          {SECCIONES.filter((s) => s.pagina !== 'envios' || conEnvios).map((s) => (
             <button
               key={s.pagina}
               className={seccionActiva === s.pagina ? 'activo' : ''}
@@ -251,7 +288,7 @@ function App(): React.JSX.Element {
                 className="boton-icono"
                 title="Bloquear el programa"
                 aria-label="Bloquear el programa"
-                onClick={() => window.api.bloquearAhora().then(revisarBloqueo)}
+                onClick={bloquearAMano}
               >
                 <IconoCandado />
               </button>

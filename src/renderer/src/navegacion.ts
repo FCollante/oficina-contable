@@ -9,6 +9,7 @@ export type Navegacion =
   | { pagina: 'cobranza' }
   | { pagina: 'calendario' }
   | { pagina: 'herramientas' }
+  | { pagina: 'envios' }
 
 export const NavContext = createContext<(n: Navegacion) => void>(() => {})
 

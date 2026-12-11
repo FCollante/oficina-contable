@@ -84,24 +84,30 @@ export function crearExportarCobranza(cobranza: Api['cobranza']): Api['exportarC
   }
 }
 
+/** Carpeta de documentos del cliente; la crea si falta. */
+export function carpetaCliente(repo: Repositorio, clienteId: number): string {
+  const cliente = repo.obtenerCliente(clienteId)
+  if (!cliente) throw new ErrorUsuaria('Ese cliente ya no existe.')
+  // La carpeta se recuerda: si después se cambia el nombre del cliente, sigue siendo la misma.
+  const clave = `carpetaCliente:${clienteId}`
+  let carpeta = repo.ajuste(clave)
+  if (!carpeta || !existsSync(carpeta)) {
+    carpeta = join(
+      app.getPath('documents'),
+      'Oficina Contable - Clientes',
+      nombreCarpetaCliente(cliente.nombre, cliente.rut)
+    )
+    mkdirSync(carpeta, { recursive: true })
+    repo.guardarAjuste(clave, carpeta)
+  }
+  return carpeta
+}
+
 /** Partes de la API que abren cuadros de Windows para elegir o guardar archivos. */
 export function crearApiArchivos(repo: Repositorio): Partial<Api> {
   return {
     abrirCarpetaCliente: async (clienteId) => {
-      const cliente = repo.obtenerCliente(clienteId)
-      if (!cliente) throw new ErrorUsuaria('Ese cliente ya no existe.')
-      // La carpeta se recuerda: si después se cambia el nombre del cliente, sigue siendo la misma.
-      const clave = `carpetaCliente:${clienteId}`
-      let carpeta = repo.ajuste(clave)
-      if (!carpeta || !existsSync(carpeta)) {
-        carpeta = join(
-          app.getPath('documents'),
-          'Oficina Contable - Clientes',
-          nombreCarpetaCliente(cliente.nombre, cliente.rut)
-        )
-        mkdirSync(carpeta, { recursive: true })
-        repo.guardarAjuste(clave, carpeta)
-      }
+      const carpeta = carpetaCliente(repo, clienteId)
       const error = await shell.openPath(carpeta)
       if (error) throw new ErrorUsuaria('No pude abrir la carpeta del cliente.')
     },

@@ -1,3 +1,5 @@
+import type { Avance } from '../main/envios/cola'
+import type { Candidato, Envio, TipoEnvio } from './envios'
 import type { Feriado } from './feriados'
 import type { PanelHoy } from './panel'
 import type {
@@ -138,6 +140,23 @@ export interface Api {
   /** Abre (y crea si falta) la carpeta de documentos del cliente. */
   abrirCarpetaCliente(clienteId: number): Promise<void>
 
+  /** false en el programa instalado mientras no existan las recetas reales. */
+  enviosDisponibles(): Promise<boolean>
+  candidatosEnvio(
+    tipo: TipoEnvio,
+    periodo: string
+  ): Promise<{ candidatos: Candidato[]; envios: Envio[] }>
+  /** No espera a que termine: la pantalla sigue el avance con avanceEnvios. */
+  iniciarEnvios(op: {
+    tipo: TipoEnvio
+    periodo: string
+    clienteIds: number[]
+    soloProbar: boolean
+  }): Promise<void>
+  avanceEnvios(): Promise<Avance>
+  cancelarEnvios(): Promise<void>
+  abrirComprobante(envioId: number): Promise<void>
+
   estadoBloqueo(): Promise<{ activo: boolean; bloqueado: boolean }>
   /**
    * Acepta la clave o el código de recuperación. conCodigo = entró con el código y debe poner
@@ -206,6 +225,12 @@ export const METODOS_API: (keyof Api)[] = [
   'reajustarHonorarios',
   'exportarCobranza',
   'abrirCarpetaCliente',
+  'enviosDisponibles',
+  'candidatosEnvio',
+  'iniciarEnvios',
+  'avanceEnvios',
+  'cancelarEnvios',
+  'abrirComprobante',
   'estadoBloqueo',
   'desbloquear',
   'definirBloqueo',
