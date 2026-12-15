@@ -2,7 +2,7 @@
 
 Aquí solo está el instalador del programa.
 
-### [⬇ Descargar Oficina Contable para Windows](https://github.com/FCollante/oficina-contable-descargas/releases/latest/download/Oficina-Contable-Instalador.exe)
+### [⬇ Descargar Oficina Contable para Windows](https://github.com/FCollante/oficina-contable/releases/latest/download/Oficina-Contable-Instalador.exe)
 
 ## Cómo instalarlo
 
